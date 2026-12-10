@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Rhen-Rhen Lumbo — Full-Stack Developer</title>
+    <script>
+      const root = document.documentElement
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        root.classList.add("js")
+        root.dataset.introStage = "blank"
+      }
+    </script>
+    <!-- Pre-paint theme to avoid flash -->
+    <script>
+      (function() {
+        try {
+          var stored = localStorage.getItem('process-theme')
+          var isDark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
+          document.documentElement.dataset.theme = isDark ? 'dark' : 'light'
+        } catch (e) {}
+      })()
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Syne:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <script type="module" crossorigin src="./assets/index-BdP_dm5z.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Cq9NBju6.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
