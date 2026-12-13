@@ -16,6 +16,7 @@ import {
   setIntroStage,
 } from "../../lib/intro";
 import { useReducedMotion } from "../../lib/motion";
+import * as sfx from "../../lib/sfx";
 
 type NavItem = { id: string; label: string };
 type NavbarProps = { cursorRef: RefObject<HTMLDivElement | null> };
@@ -66,6 +67,7 @@ export const Navbar = ({ cursorRef }: NavbarProps) => {
     e.preventDefault();
     setOpen(false);
     setActive(id);
+    sfx.swap();
     scrollToSection(id);
   }, []);
 
@@ -182,6 +184,7 @@ export const Navbar = ({ cursorRef }: NavbarProps) => {
         id = setInterval(() => {
           i += 1;
           el.textContent = text.slice(0, i);
+          sfx.key();
           onCharacter?.(el);
           if (i >= text.length) {
             finish();
@@ -271,6 +274,7 @@ export const Navbar = ({ cursorRef }: NavbarProps) => {
         await wait(250);
         if (cancelled) return;
         setIntroStage("background");
+        sfx.build();
         if (cinematic && cursor) {
           cursor.style.transition = "none";
           cursor.style.transform = `translate(${window.innerWidth + 24}px,${window.innerHeight * 0.32}px)`;
@@ -301,6 +305,7 @@ export const Navbar = ({ cursorRef }: NavbarProps) => {
             if (link) {
               const rect = link.getBoundingClientRect();
               cursor.style.transform = `translate(${rect.left}px,${rect.top + 2}px)`;
+              sfx.whoosh(420, 0.7);
               link.classList.add("hit");
               const timer = setTimeout(() => link.classList.remove("hit"), 420);
               timers.add(timer);
@@ -332,6 +337,7 @@ export const Navbar = ({ cursorRef }: NavbarProps) => {
         setIntroStage("toggle");
         if (cinematic && cursor) {
           cursor.classList.add("is-down");
+          sfx.click();
           await wait(100);
           if (cancelled) return;
           cursor.classList.remove("is-down");

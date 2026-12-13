@@ -178,7 +178,7 @@ export const ServicesSection = () => {
                 </div>
               </div>
             </div>
-            <h3>Hospitality websites</h3>
+            <h3>Resort and villa websites</h3>
             <p>Cinematic, fast sites that make guests want to stay.</p>
             <ul>
               <li>Custom design, never a template</li>
@@ -232,6 +232,9 @@ export const ServicesSection = () => {
           </article>
         </div>
       </div>
+      <p className="sv-more">
+        <a href="/services/">See all services, including website redesigns</a>
+      </p>
     </section>
   )
 }

@@ -82,7 +82,7 @@ export const RecognitionSection = ({ onNavigateToCertifications }: RecognitionSe
       </div>
       <a
         className="rc-all-link"
-        href="/certifications"
+        href="/certifications/"
         onClick={(event) => {
           if (
             event.button !== 0 ||

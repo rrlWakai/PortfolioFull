@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "./components/ui/ThemeToggle";
+import { SoundToggle } from "./components/ui/SoundToggle";
 import { FakeCursor } from "./components/ui/FakeCursor";
 import { Navbar } from "./components/nav/Navbar";
 import { HeroSection } from "./components/hero/Hero";
@@ -12,12 +13,62 @@ import { ProjectsSection } from "./components/projects/ProjectsSection";
 import { GallerySection } from "./components/gallery/GallerySection";
 import { ConnectSection } from "./components/connect/ConnectSection";
 import { CertificationsPage } from "./components/certifications/CertificationsPage";
+import { ContentPage } from "./components/pages/ContentPage";
+import { getSeoRoute, getStructuredData, normalizePath, SITE_URL } from "./data/seo";
 
-export default function App() {
+function SeoManager({ path }: { path: string }) {
+  const route = getSeoRoute(path);
+
+  useEffect(() => {
+    document.title = route.title;
+
+    const setMeta = (selector: string, attribute: "name" | "property", key: string, value: string) => {
+      let tag = document.head.querySelector<HTMLMetaElement>(selector);
+      if (!tag) {
+        tag = document.createElement("meta");
+        tag.setAttribute(attribute, key);
+        document.head.appendChild(tag);
+      }
+      tag.content = value;
+    };
+
+    const canonicalUrl = `${SITE_URL}${route.path === "/" ? "/" : route.path}`;
+    setMeta('meta[name="description"]', "name", "description", route.description);
+    setMeta('meta[property="og:type"]', "property", "og:type", "website");
+    setMeta('meta[property="og:title"]', "property", "og:title", route.title);
+    setMeta('meta[property="og:description"]', "property", "og:description", route.description);
+    setMeta('meta[property="og:url"]', "property", "og:url", canonicalUrl);
+    setMeta('meta[name="twitter:card"]', "name", "twitter:card", "summary_large_image");
+    setMeta('meta[name="twitter:title"]', "name", "twitter:title", route.title);
+    setMeta('meta[name="twitter:description"]', "name", "twitter:description", route.description);
+
+    let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement("link");
+      canonical.rel = "canonical";
+      document.head.appendChild(canonical);
+    }
+    canonical.href = canonicalUrl;
+
+    const structuredData = document.getElementById("site-structured-data");
+    if (structuredData) {
+      structuredData.textContent = JSON.stringify(getStructuredData(path));
+    }
+  }, [path, route]);
+
+  return null;
+}
+
+type AppProps = { initialPath?: string };
+
+export default function App({ initialPath }: AppProps) {
   const cursorRef = useRef<HTMLDivElement>(null);
-  const [path, setPath] = useState(window.location.pathname);
-  const currentPath = path.replace(/\/+$/, "") || "/";
+  const [path, setPath] = useState(
+    initialPath ?? (typeof window !== "undefined" ? window.location.pathname : "/"),
+  );
+  const currentPath = normalizePath(path);
   const isCertificationsPage = currentPath === "/certifications";
+  const isHomePage = currentPath === "/";
 
   useEffect(() => {
     const handlePopState = () => setPath(window.location.pathname);
@@ -33,23 +84,29 @@ export default function App() {
 
   return (
     <div>
+      <SeoManager path={currentPath} />
       <ThemeToggle />
+      <SoundToggle />
       {isCertificationsPage ? (
         <CertificationsPage onNavigateHome={() => navigate("/")} />
-      ) : (
+      ) : isHomePage ? (
         <>
           <Navbar cursorRef={cursorRef} />
-          <HeroSection cursorRef={cursorRef} />
-          <AboutSection />
-          <TechStackSection />
-          <RecognitionSection onNavigateToCertifications={() => navigate("/certifications")} />
-          <ServicesSection />
-          <ProcessSection />
-          <ProjectsSection />
-          <GallerySection />
-          <ConnectSection />
+          <main>
+            <HeroSection cursorRef={cursorRef} />
+            <AboutSection />
+            <TechStackSection />
+            <RecognitionSection onNavigateToCertifications={() => navigate("/certifications/")} />
+            <ServicesSection />
+            <ProcessSection />
+            <ProjectsSection />
+            <GallerySection />
+            <ConnectSection />
+          </main>
           <FakeCursor cursorRef={cursorRef} className="intro-cursor hr-cursor" />
         </>
+      ) : (
+        <ContentPage path={currentPath} />
       )}
     </div>
   );

@@ -41,14 +41,6 @@ export const CertificationsPage = ({ onNavigateHome }: CertificationsPageProps) 
   const [shareMessage, setShareMessage] = useState('')
 
   useEffect(() => {
-    const previousTitle = document.title
-    document.title = 'Public Certificates — Rhen-Rhen Lumbo'
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
-
-  useEffect(() => {
     const hash = window.location.hash
     if (!hash.startsWith('#certificate-')) return
     const frame = window.requestAnimationFrame(() => {
@@ -108,9 +100,9 @@ export const CertificationsPage = ({ onNavigateHome }: CertificationsPageProps) 
       <div className="cert-shell">
         <header className="cert-profile">
           <div className="cert-profile-main">
-            <img className="cert-avatar" src={portrait} alt="Rhen-Rhen A. Lumbo" />
+            <img className="cert-avatar" src={portrait} alt="Rhen-Rhen Lumbo" />
             <div className="cert-profile-copy">
-              <h1>Rhen-Rhen A. Lumbo</h1>
+              <h1>Rhen-Rhen Lumbo</h1>
               <p>Web Developer | BSIT Student | Building Digital Experiences</p>
               <nav className="cert-profile-links" aria-label="Professional links">
                 {profileLinks.map(({ id, label, href, icon: Icon }) => (

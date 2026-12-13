@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import type { ChatMessage, EditableField } from './chatTypes'
+import * as sfx from '../../lib/sfx'
 
 interface ChatMessageListProps {
   messages: ChatMessage[]
@@ -19,6 +20,7 @@ export const ChatMessageList = ({
   const scrollRef = useRef<HTMLDivElement>(null)
   const endRef = useRef<HTMLDivElement>(null)
   const stickToBottomRef = useRef(true)
+  const previousMessageCount = useRef(messages.length)
 
   const handleScroll = () => {
     const el = scrollRef.current
@@ -34,6 +36,26 @@ export const ChatMessageList = ({
       block: 'end',
     })
   }, [messages.length, isTyping, prefersReducedMotion])
+
+  useEffect(() => {
+    const previousCount = previousMessageCount.current
+    previousMessageCount.current = messages.length
+    if (messages.length <= previousCount) return
+    const sender = messages[messages.length - 1]?.sender
+    if (sender === 'assistant') sfx.msgIn()
+    else if (sender === 'visitor') sfx.msgOut()
+  }, [messages])
+
+  useEffect(() => {
+    if (!isTyping || prefersReducedMotion) return
+    let index = 0
+    sfx.think()
+    const interval = window.setInterval(() => {
+      sfx.dot(index)
+      index = (index + 1) % 3
+    }, 260)
+    return () => window.clearInterval(interval)
+  }, [isTyping, prefersReducedMotion])
 
   return (
     <div

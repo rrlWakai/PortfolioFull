@@ -19,17 +19,18 @@ import {
   setIntroStage,
 } from "../../lib/intro";
 import { useReducedMotion } from "../../lib/motion";
+import * as sfx from "../../lib/sfx";
 
 type CtaStage = "idle" | "draw" | "fill" | "label" | "done";
 type HeroProps = { cursorRef: RefObject<HTMLDivElement | null> };
 
-const NAME_TEXT = "I'm Rhen-Rhen A. Lumbo";
+const NAME_TEXT = "I'm Rhen-Rhen Lumbo";
 const DESC_TEXT =
-  "I design and build booking systems and websites for resorts, villas, and hotels, from the interface to the database to going live.";
+  "I'm a freelance full-stack web developer in the Philippines. I build websites and booking systems for independent resorts, villas, and hotels.";
 const CTA_TEXT = "Hire Me!";
 
-const TITLE_LINES = ["Full-Stack", "Developer"] as const;
-const TITLE_LABEL = "Full-Stack Developer";
+const TITLE_LINES = ["Website", "Developer"] as const;
+const TITLE_LABEL = "Website Developer";
 const GLYPHS = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&*+=<>/";
 const GLYPH_REFRESH_MS = 45;
 const RESOLVE_START_MS = 420;
@@ -44,7 +45,12 @@ function useDecodeTitle(lines: readonly string[], enabled: boolean) {
   const glyphRefs = useRef<(HTMLSpanElement | null)[][]>(lines.map(() => []));
 
   useLayoutEffect(() => {
-    const items: { el: HTMLSpanElement; ch: string; lock: number }[] = [];
+    const items: {
+      el: HTMLSpanElement;
+      ch: string;
+      lock: number;
+      done: boolean;
+    }[] = [];
     const total = lines.reduce((n, line) => n + line.length, 0);
     let index = 0;
 
@@ -55,6 +61,7 @@ function useDecodeTitle(lines: readonly string[], enabled: boolean) {
           items.push({
             el,
             ch,
+            done: ch === " ",
             lock:
               RESOLVE_START_MS +
               (index / Math.max(total - 1, 1)) * RESOLVE_SPAN_MS,
@@ -94,17 +101,23 @@ function useDecodeTitle(lines: readonly string[], enabled: boolean) {
         lastSwap = elapsed;
         for (const item of items) {
           if (elapsed >= item.lock) {
+            if (!item.done && item.ch !== " ") {
+              item.done = true;
+              sfx.lock((item.lock - RESOLVE_START_MS) / RESOLVE_SPAN_MS);
+            }
             if (item.el.textContent !== item.ch) item.el.textContent = item.ch;
           } else if (item.ch !== " ") {
             item.el.textContent =
               GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
           }
         }
+        if (items.some((item) => !item.done)) sfx.scramble();
       }
 
       if (elapsed >= RESOLVE_START_MS + RESOLVE_SPAN_MS) {
         settled = true;
         settle();
+        sfx.decoded();
         return;
       }
 
@@ -237,6 +250,7 @@ export const HeroSection = ({ cursorRef }: HeroProps) => {
       current = { target, dx, dy };
       const r = target.getBoundingClientRect();
       cursor.style.transform = `translate(${r.left + dx}px,${r.top + dy}px)`;
+      sfx.whoosh(650, 0.8);
     };
 
     const placePoint = (x: number, y: number) => {
@@ -276,6 +290,7 @@ export const HeroSection = ({ cursorRef }: HeroProps) => {
       const cursor = cursorRef.current;
       if (!cursor) return;
       cursor.classList.add("is-down");
+      sfx.click();
       await wait(110);
       if (cancelled) return;
       cursor.classList.remove("is-down");
@@ -300,6 +315,10 @@ export const HeroSection = ({ cursorRef }: HeroProps) => {
         id = setInterval(() => {
           i += 1;
           set(text.slice(0, i));
+          if (text[i - 1] !== " ") {
+            if (text.length > 40) sfx.tick();
+            else sfx.key();
+          }
           if (caret) followCaret(live);
           if (i >= text.length) {
             finish();
@@ -347,6 +366,7 @@ export const HeroSection = ({ cursorRef }: HeroProps) => {
         }
 
         setIntroStage("portrait");
+        sfx.build();
         if (cinematic) {
           place(portraitRef.current, -8, 16);
           await wait(220);
@@ -374,6 +394,7 @@ export const HeroSection = ({ cursorRef }: HeroProps) => {
             if (cancelled) return;
 
             cursor.classList.add("is-down");
+            sfx.click();
             await wait(110);
             if (cancelled) return;
             selection.style.transition =
@@ -381,6 +402,7 @@ export const HeroSection = ({ cursorRef }: HeroProps) => {
             cursor.style.transition =
               "transform .78s cubic-bezier(.22,1,.36,1), opacity .45s ease";
             void selection.offsetWidth;
+            sfx.select(780);
             selection.style.width = `${Math.max(0, right - left)}px`;
             selection.style.height = `${Math.max(0, bottom - top)}px`;
             placePoint(right, bottom);
@@ -466,6 +488,7 @@ export const HeroSection = ({ cursorRef }: HeroProps) => {
         }
 
         setCtaStage("draw");
+        sfx.build();
         if (cinematic) {
           const cursor = cursorRef.current;
           const { w, h } = ctaBoxRef.current;
@@ -489,6 +512,7 @@ export const HeroSection = ({ cursorRef }: HeroProps) => {
         }
 
         setCtaStage("fill");
+        sfx.swap();
         await wait(520);
         if (cancelled) return;
 
@@ -505,6 +529,7 @@ export const HeroSection = ({ cursorRef }: HeroProps) => {
           await wait(500);
           if (cancelled) return;
         }
+        sfx.complete();
         completeIntro();
       } catch (error) {
         if (cancelled) return;
@@ -616,7 +641,7 @@ export const HeroSection = ({ cursorRef }: HeroProps) => {
         className="hr-portrait"
         ref={portraitRef}
         src={heroPortrait}
-        alt="Portfolio portrait"
+        alt="Portrait of Rhen-Rhen Lumbo, freelance full-stack web developer in the Philippines"
         width={1774}
         height={887}
         fetchPriority="high"

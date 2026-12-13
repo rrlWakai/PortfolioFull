@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, CSSProperties } from 'react'
 import { CursorArrow } from '../ui/FakeCursor'
 import { projects, CAL_HIGHLIGHTS, type Project } from '../../data/projects'
+import * as sfx from '../../lib/sfx'
 
 const CAL_COUNT = 35
 
@@ -127,6 +128,7 @@ export const ProjectsSection = () => {
       // Manual calls stop before. So setTab itself does not stop autoDemo.
       const p = projects[index]
       setCurrent(index)
+      sfx.swap()
 
       if (typerRef.current) clearInterval(typerRef.current)
 
@@ -138,6 +140,7 @@ export const ProjectsSection = () => {
         let k = 0
         typerRef.current = setInterval(() => {
           setTypedUrl(txt.slice(0, ++k))
+          sfx.tick()
           if (k >= txt.length && typerRef.current) {
             clearInterval(typerRef.current)
           }
@@ -183,6 +186,7 @@ export const ProjectsSection = () => {
     const s = screenRef.current.getBoundingClientRect()
     const r = el.getBoundingClientRect()
     curRef.current.style.transform = `translate(${r.left - s.left + r.width * 0.55}px,${r.top - s.top + r.height * 0.55}px)`
+    sfx.whoosh(700, 0.6)
   }, [])
 
   const demo = useCallback(() => {
@@ -208,6 +212,7 @@ export const ProjectsSection = () => {
         if (!autoDemo) return
         if (curRef.current) {
           curRef.current.classList.add('k')
+          sfx.click()
           setTimeout(() => curRef.current?.classList.remove('k'), 160)
         }
         setTab(order[k])
@@ -374,6 +379,8 @@ export const ProjectsSection = () => {
                 Open live site
               </a>
             )}
+            <a href={`/projects/${project.id}/`}>Read case study</a>
+            <a href="/projects/">View all projects</a>
           </div>
         </div>
       </div>

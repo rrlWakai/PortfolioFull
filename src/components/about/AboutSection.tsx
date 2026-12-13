@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '../../lib/motion'
+import * as sfx from '../../lib/sfx'
 
 const ABOUT_TEXT =
-  "I'm Rhen Lumbo, a freelance web developer in the Philippines and a student at Laguna State Polytechnic University. I build booking systems and websites for resorts, villas, and hotels, so small independent properties can take reservations directly on their own site. Every project starts with how your guests actually book."
+  "I'm Rhen-Rhen Lumbo, a freelance full-stack web developer in the Philippines. I build websites and booking systems for small, independent resorts, villas, and hotels. Every project starts with how your guests actually book."
 
 type IntroState = 'idle' | 'cursor' | 'click' | 'dots' | 'typing' | 'live'
 
@@ -93,6 +94,7 @@ export const AboutSection = () => {
       await wait(1000)
       if (cancelled) return
       setState('click')
+      sfx.click()
       await wait(240)
       if (cancelled) return
       setState('dots')
@@ -100,6 +102,7 @@ export const AboutSection = () => {
       for (let i = 0; i < 3; i += 1) {
         if (cancelled) return
         setDotSeq(i)
+        sfx.dot(i)
         await wait(260)
       }
       if (cancelled) return
@@ -114,6 +117,7 @@ export const AboutSection = () => {
         }
         n += 1
         setTyped(ABOUT_TEXT.slice(0, n))
+        sfx.tick()
         if (done()) {
           setState('live')
           setDots(0)

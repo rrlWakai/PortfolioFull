@@ -451,6 +451,8 @@ export const ContactDialog = ({ open, onClose, returnFocusRef }: ContactDialogPr
     })
   }
 
+  if (typeof document === 'undefined') return null
+
   return createPortal(
     <AnimatePresence>
       {open && (
