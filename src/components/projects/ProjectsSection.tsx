@@ -186,7 +186,6 @@ export const ProjectsSection = () => {
     const s = screenRef.current.getBoundingClientRect()
     const r = el.getBoundingClientRect()
     curRef.current.style.transform = `translate(${r.left - s.left + r.width * 0.55}px,${r.top - s.top + r.height * 0.55}px)`
-    sfx.whoosh(700, 0.6)
   }, [])
 
   const demo = useCallback(() => {

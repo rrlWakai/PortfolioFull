@@ -250,7 +250,6 @@ export const HeroSection = ({ cursorRef }: HeroProps) => {
       current = { target, dx, dy };
       const r = target.getBoundingClientRect();
       cursor.style.transform = `translate(${r.left + dx}px,${r.top + dy}px)`;
-      sfx.whoosh(650, 0.8);
     };
 
     const placePoint = (x: number, y: number) => {
@@ -402,7 +401,6 @@ export const HeroSection = ({ cursorRef }: HeroProps) => {
             cursor.style.transition =
               "transform .78s cubic-bezier(.22,1,.36,1), opacity .45s ease";
             void selection.offsetWidth;
-            sfx.select(780);
             selection.style.width = `${Math.max(0, right - left)}px`;
             selection.style.height = `${Math.max(0, bottom - top)}px`;
             placePoint(right, bottom);

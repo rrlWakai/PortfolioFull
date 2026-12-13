@@ -17,6 +17,7 @@ import {
 } from "../../lib/intro";
 import { useReducedMotion } from "../../lib/motion";
 import * as sfx from "../../lib/sfx";
+import { audioGate } from "../../lib/sfx";
 
 type NavItem = { id: string; label: string };
 type NavbarProps = { cursorRef: RefObject<HTMLDivElement | null> };
@@ -147,6 +148,8 @@ export const Navbar = ({ cursorRef }: NavbarProps) => {
     const intervals = new Set<ReturnType<typeof setInterval>>();
     const pending = new Set<() => void>();
     let cancelled = false;
+    let audioGateReady = false;
+    let resizePending = false;
 
     const wait = (ms: number) =>
       new Promise<void>((resolve) => {
@@ -217,6 +220,11 @@ export const Navbar = ({ cursorRef }: NavbarProps) => {
     // A resize invalidates the measured area, so finish the intro honestly.
     const finishNow = () => {
       if (cancelled) return;
+      if (!audioGateReady) {
+        resizePending = true;
+        return;
+      }
+      resizePending = false;
       cancelled = true;
       window.removeEventListener("resize", finishNow);
       pending.forEach((finish) => finish());
@@ -271,6 +279,13 @@ export const Navbar = ({ cursorRef }: NavbarProps) => {
 
     const run = async () => {
       try {
+        await audioGate;
+        if (cancelled) return;
+        audioGateReady = true;
+        if (resizePending) {
+          finishNow();
+          return;
+        }
         await wait(250);
         if (cancelled) return;
         setIntroStage("background");
@@ -304,8 +319,8 @@ export const Navbar = ({ cursorRef }: NavbarProps) => {
             const link = linkRefs.current[i];
             if (link) {
               const rect = link.getBoundingClientRect();
+              cursor.style.transition = moveTransition;
               cursor.style.transform = `translate(${rect.left}px,${rect.top + 2}px)`;
-              sfx.whoosh(420, 0.7);
               link.classList.add("hit");
               const timer = setTimeout(() => link.classList.remove("hit"), 420);
               timers.add(timer);

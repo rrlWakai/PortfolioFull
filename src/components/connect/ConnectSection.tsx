@@ -6,6 +6,7 @@ import { ContactDialog } from './ContactDialog'
 let hasWarnedMissingHrefs = false
 
 const HEADLINE = 'Connect'
+const visibleSocials = socialsData.filter((s) => Boolean(s.href))
 
 export const ConnectSection = () => {
   const cardRef = useRef<HTMLDivElement>(null)
@@ -142,20 +143,18 @@ export const ConnectSection = () => {
               : { duration: 0.85, delay: 0.46, ease: [0.16, 1, 0.3, 1] }
           }
         >
-          {socialsData.map((item) => {
+          {visibleSocials.map((item) => {
             const Icon = item.icon
-            const hasHref = Boolean(item.href)
+            const isWebLink = /^https?:\/\//i.test(item.href)
+            const accessibleName = item.handle ? `${item.label}: ${item.handle}` : item.label
             return (
               <li key={item.id}>
                 <a
-                  href={hasHref ? item.href : undefined}
-                  target={hasHref ? '_blank' : undefined}
-                  rel={hasHref ? 'noopener noreferrer' : undefined}
-                  aria-label={item.label}
-                  aria-disabled={!hasHref}
-                  onClick={(e) => {
-                    if (!hasHref) e.preventDefault()
-                  }}
+                  href={item.href}
+                  target={isWebLink ? '_blank' : undefined}
+                  rel={isWebLink ? 'noopener noreferrer' : undefined}
+                  aria-label={accessibleName}
+                  title={accessibleName}
                   onPointerMove={handleMagnetPointerMove}
                   onPointerLeave={handleMagnetPointerLeave}
                 >

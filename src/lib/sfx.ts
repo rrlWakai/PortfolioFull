@@ -1,5 +1,10 @@
 import { useSyncExternalStore } from "react";
 
+// Overall output level for the complete SFX mix.
+const MASTER_VOLUME = 0.9;
+// Mechanical key and decode-stroke level.
+const KEY_LOUDNESS = 1;
+
 type ToneOptions = {
   type: OscillatorType;
   freq: number;
@@ -8,6 +13,7 @@ type ToneOptions = {
   gain: number;
   delay?: number;
   attack?: number;
+  pan?: number;
 };
 
 type NoiseOptions = {
@@ -17,7 +23,15 @@ type NoiseOptions = {
   dur: number;
   gain: number;
   delay?: number;
+  attack?: number;
   filter?: BiquadFilterType;
+  pan?: number;
+};
+
+type StrokeOptions = {
+  gain: number;
+  pitch: number;
+  delay?: number;
 };
 
 type AudioWindow = Window & {
@@ -30,10 +44,17 @@ const listeners = new Set<() => void>();
 const lastPlayed = new Map<string, number>();
 
 let enabled = true;
-let unlocked = false;
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
+let unlockListener: (() => void) | null = null;
+let unlockPending = false;
+let audioGateResolve: (() => void) | null = null;
+let audioGateReleased = false;
+
+export const audioGate = new Promise<void>((resolve) => {
+  audioGateResolve = resolve;
+});
 
 if (typeof window !== "undefined") {
   try {
@@ -56,6 +77,21 @@ function getEnabled() {
   return enabled;
 }
 
+function removeUnlockListeners() {
+  if (typeof window === "undefined" || !unlockListener) return;
+  window.removeEventListener("pointerdown", unlockListener);
+  window.removeEventListener("keydown", unlockListener);
+  window.removeEventListener("touchend", unlockListener);
+  unlockListener = null;
+}
+
+export function releaseAudioGate() {
+  if (audioGateReleased) return;
+  audioGateReleased = true;
+  audioGateResolve?.();
+  audioGateResolve = null;
+}
+
 function ensureAudio(): AudioContext | null {
   if (context) return context;
   if (typeof window === "undefined") return null;
@@ -74,60 +110,79 @@ function ensureAudio(): AudioContext | null {
       channel[i] = Math.random() * 2 - 1;
     }
 
-    gain.gain.value = enabled ? 0.5 : 0;
-    compressor.threshold.value = -18;
-    compressor.knee.value = 18;
-    compressor.ratio.value = 4;
-    compressor.attack.value = 0.003;
-    compressor.release.value = 0.15;
+    gain.gain.value = enabled ? MASTER_VOLUME : 0;
+    compressor.threshold.value = -14;
+    compressor.knee.value = 8;
+    compressor.ratio.value = 10;
+    compressor.attack.value = 0.002;
+    compressor.release.value = 0.09;
     gain.connect(compressor);
     compressor.connect(audio.destination);
 
     context = audio;
     master = gain;
     noiseBuffer = buffer;
+    audio.onstatechange = () => {
+      if (audio.state === "running") removeUnlockListeners();
+    };
+    if (audio.state === "running") removeUnlockListeners();
     return audio;
   } catch {
     return null;
   }
 }
 
-function unlock() {
-  if (unlocked) return;
-  unlocked = true;
+export function isAudioRunning() {
+  return context?.state === "running";
+}
+
+export function audioNeedsGesture() {
+  if (!enabled) return false;
   const audio = ensureAudio();
-  if (!audio) return;
+  return Boolean(audio && audio.state !== "running");
+}
+
+export function unlockAudio() {
+  const audio = ensureAudio();
+  if (!audio || unlockPending) return;
+
+  unlockPending = true;
   try {
-    void audio.resume().catch(() => {});
+    const silentBuffer = audio.createBuffer(1, 1, audio.sampleRate);
+    const source = audio.createBufferSource();
+    source.buffer = silentBuffer;
+    source.connect(audio.destination);
+    source.start();
+    source.stop(audio.currentTime + 0.01);
   } catch {
-    // Audio remains silent when the browser rejects the gesture.
+    // The resume attempt below remains useful if the silent-buffer trick is unsupported.
+  }
+
+  try {
+    void audio.resume().then(() => {
+      unlockPending = false;
+      if (audio.state === "running") removeUnlockListeners();
+    }).catch(() => {
+      unlockPending = false;
+    });
+  } catch {
+    unlockPending = false;
   }
 }
 
 if (typeof window !== "undefined") {
-  const unlockOnGesture = () => {
-    window.removeEventListener("pointerdown", unlockOnGesture);
-    window.removeEventListener("keydown", unlockOnGesture);
-    window.removeEventListener("touchend", unlockOnGesture);
-    unlock();
-  };
+  unlockListener = () => unlockAudio();
   try {
-    window.addEventListener("pointerdown", unlockOnGesture, { passive: true });
-    window.addEventListener("keydown", unlockOnGesture, { passive: true });
-    window.addEventListener("touchend", unlockOnGesture, { passive: true });
+    window.addEventListener("pointerdown", unlockListener, { passive: true });
+    window.addEventListener("keydown", unlockListener, { passive: true });
+    window.addEventListener("touchend", unlockListener, { passive: true });
   } catch {
-    // Audio remains silent if the browser disallows gesture listeners.
+    unlockListener = null;
   }
 }
 
-function ready(): boolean {
-  return Boolean(
-    unlocked &&
-      enabled &&
-      context &&
-      master &&
-      context.state === "running",
-  );
+function ready() {
+  return Boolean(enabled && context?.state === "running" && master);
 }
 
 function schedule(name: string, gap: number, play: (audio: AudioContext) => void) {
@@ -143,19 +198,35 @@ function schedule(name: string, gap: number, play: (audio: AudioContext) => void
   }
 }
 
-function tone({
-  type,
-  freq,
-  freqEnd,
-  dur,
-  gain,
-  delay = 0,
-  attack = 0.004,
-}: ToneOptions) {
-  if (!context || !master) return;
-  const oscillator = context.createOscillator();
-  const envelope = context.createGain();
-  const start = context.currentTime + delay;
+function connectOutput(source: AudioNode, audio: AudioContext, pan?: number) {
+  if (!master) return;
+  if (pan !== undefined && typeof audio.createStereoPanner === "function") {
+    const panner = audio.createStereoPanner();
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+    source.connect(panner);
+    panner.connect(master);
+    return;
+  }
+  source.connect(master);
+}
+
+function tone(
+  {
+    type,
+    freq,
+    freqEnd,
+    dur,
+    gain,
+    delay = 0,
+    attack = 0.004,
+    pan,
+  }: ToneOptions,
+  audio = context,
+) {
+  if (!audio || !master) return;
+  const oscillator = audio.createOscillator();
+  const envelope = audio.createGain();
+  const start = audio.currentTime + delay;
   const end = start + dur;
   oscillator.type = type;
   oscillator.frequency.setValueAtTime(Math.max(freq, 1), start);
@@ -169,25 +240,30 @@ function tone({
   );
   envelope.gain.exponentialRampToValueAtTime(0.0001, end);
   oscillator.connect(envelope);
-  envelope.connect(master);
+  connectOutput(envelope, audio, pan);
   oscillator.start(start);
-  oscillator.stop(end + 0.01);
+  oscillator.stop(end + 0.015);
 }
 
-function noise({
-  freq,
-  freqEnd,
-  q,
-  dur,
-  gain,
-  delay = 0,
-  filter = "bandpass",
-}: NoiseOptions) {
-  if (!context || !master || !noiseBuffer) return;
-  const source = context.createBufferSource();
-  const filterNode = context.createBiquadFilter();
-  const envelope = context.createGain();
-  const start = context.currentTime + delay;
+function noise(
+  {
+    freq,
+    freqEnd,
+    q,
+    dur,
+    gain,
+    delay = 0,
+    attack,
+    filter = "bandpass",
+    pan,
+  }: NoiseOptions,
+  audio = context,
+) {
+  if (!audio || !master || !noiseBuffer) return;
+  const source = audio.createBufferSource();
+  const filterNode = audio.createBiquadFilter();
+  const envelope = audio.createGain();
+  const start = audio.currentTime + delay;
   const end = start + dur;
   source.buffer = noiseBuffer;
   source.loop = true;
@@ -197,49 +273,116 @@ function noise({
   if (freqEnd !== undefined) {
     filterNode.frequency.exponentialRampToValueAtTime(Math.max(freqEnd, 20), end);
   }
+  const attackTime = Math.min(attack ?? 0.025, dur);
   envelope.gain.setValueAtTime(0.0001, start);
   envelope.gain.exponentialRampToValueAtTime(
     Math.max(gain, 0.0001),
-    start + Math.min(0.025, dur * 0.35),
+    start + attackTime,
   );
   envelope.gain.exponentialRampToValueAtTime(0.0001, end);
   source.connect(filterNode);
   filterNode.connect(envelope);
-  envelope.connect(master);
+  connectOutput(envelope, audio, pan);
   source.start(start);
-  source.stop(end + 0.01);
+  source.stop(end + 0.015);
+}
+
+function stroke(audio: AudioContext, { gain, pitch, delay = 0 }: StrokeOptions) {
+  const pitchJitter = 0.93 + Math.random() * 0.14;
+  const levelJitter = 0.82 + Math.random() * 0.28;
+  const pan = -0.2 + Math.random() * 0.4;
+  const level = gain * levelJitter;
+  const pitched = pitch * pitchJitter;
+
+  noise(
+    {
+      freq: 4600 * pitched,
+      q: 1.1,
+      dur: 0.014,
+      gain: level * 1.7,
+      delay,
+      attack: 0.0008,
+      pan,
+    },
+    audio,
+  );
+  noise(
+    {
+      freq: 1100 * pitched,
+      q: 0.7,
+      dur: 0.055,
+      gain: level * 1.5,
+      delay,
+      attack: 0.003,
+      pan,
+    },
+    audio,
+  );
+  tone(
+    {
+      type: "sine",
+      freq: 210 * pitched,
+      freqEnd: 62 * pitched,
+      dur: 0.095,
+      gain: level * 0.6,
+      delay,
+      attack: 0.003,
+      pan,
+    },
+    audio,
+  );
+  noise(
+    {
+      freq: 3300 * pitched,
+      q: 1.6,
+      dur: 0.012,
+      gain: level * 0.8,
+      delay: delay + 0.045 + Math.random() * 0.012,
+      attack: 0.0008,
+      pan,
+    },
+    audio,
+  );
 }
 
 function noteFromScale(index: number, octave = 0) {
-  const degree = PENTATONIC[index % PENTATONIC.length];
+  const degree = PENTATONIC[Math.max(0, Math.min(PENTATONIC.length - 1, index))];
   return 220 * 2 ** ((degree + octave * 12) / 12);
 }
 
-function randomNote() {
-  return noteFromScale(Math.floor(Math.random() * PENTATONIC.length), 1);
-}
-
-function playArpeggio(name: string, gap: number, notes: number[], duration: number) {
-  schedule(name, gap, () => {
-    notes.forEach((freq, index) => {
-      tone({
+function playArpeggio(
+  audio: AudioContext,
+  notes: number[],
+  { gain = 0.13, delay = 0.085, duration = 0.16, shimmer = 0.025 } = {},
+) {
+  notes.forEach((freq, index) => {
+    tone(
+      {
         type: "triangle",
         freq,
         dur: duration,
-        gain: 0.075,
-        delay: index * 0.085,
+        gain,
+        delay: index * delay,
         attack: 0.008,
-      });
-    });
-    tone({
+      },
+      audio,
+    );
+  });
+  tone(
+    {
       type: "sine",
       freq: notes[0] * 2,
-      dur: duration * 1.6,
-      gain: 0.012,
-      delay: 0.17,
+      dur: duration * 1.7,
+      gain: shimmer,
+      delay: delay * 2,
       attack: 0.02,
-    });
-  });
+    },
+    audio,
+  );
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value));
 }
 
 export function isSfxEnabled() {
@@ -257,34 +400,31 @@ export function setSfxEnabled(next: boolean) {
     // The preference remains active for this page when storage is unavailable.
   }
 
-  if (master && context) {
-    try {
-      const now = context.currentTime;
-      master.gain.cancelScheduledValues(now);
-      master.gain.setValueAtTime(next ? (context.state === "running" ? 0.5 : 0) : 0, now);
-      if (next && unlocked) {
-        void context.resume().then(() => {
-          if (enabled && master && context) {
-            master.gain.setValueAtTime(0.5, context.currentTime);
-          }
-        }).catch(() => {});
-      }
-    } catch {
-      // A stale or closed audio context is harmless to the UI.
-    }
-  } else if (next && unlocked) {
-    const audio = ensureAudio();
-    if (audio) {
+  if (next) {
+    unlockAudio();
+    if (master && context) {
       try {
-        void audio.resume().catch(() => {});
+        master.gain.setValueAtTime(
+          MASTER_VOLUME,
+          context.currentTime,
+        );
       } catch {
-        // Audio remains silent when the browser rejects the gesture.
+        // A stale or closed audio context is harmless to the UI.
       }
+    }
+    if (typeof window !== "undefined") {
+      window.setTimeout(() => confirm(), 80);
+    }
+  } else if (master && context) {
+    try {
+      master.gain.cancelScheduledValues(context.currentTime);
+      master.gain.setValueAtTime(0, context.currentTime);
+    } catch {
+      // Muting must remain effective even if the context has closed.
     }
   }
 
   if (changed) notify();
-  if (changed && next) confirm();
 }
 
 export function useSfxEnabled() {
@@ -292,137 +432,223 @@ export function useSfxEnabled() {
 }
 
 export function key() {
-  schedule("key", 26, () => {
-    const freq = randomNote();
-    noise({ freq: 1500, q: 1.3, dur: 0.035, gain: 0.035 });
-    tone({ type: "triangle", freq: freq * 0.5, dur: 0.028, gain: 0.025 });
+  schedule("key", 20, (audio) => {
+    stroke(audio, { gain: 0.9 * KEY_LOUDNESS, pitch: 1 });
   });
 }
 
 export function tick() {
-  schedule("tick", 24, () => {
-    noise({ freq: 3600, q: 2, dur: 0.022, gain: 0.018 });
-    tone({ type: "sine", freq: randomNote() * 1.5, dur: 0.018, gain: 0.012 });
+  schedule("tick", 30, (audio) => {
+    stroke(audio, { gain: 0.6 * KEY_LOUDNESS, pitch: 1.15 });
   });
 }
 
 export function scramble() {
-  schedule("scramble", 36, () => {
-    const freq = randomNote();
-    tone({ type: "square", freq, dur: 0.022, gain: 0.02, attack: 0.002 });
-    if (Math.random() < 0.22) {
-      tone({ type: "square", freq: freq * 2, dur: 0.018, gain: 0.008, attack: 0.002 });
+  schedule("scramble", 38, (audio) => {
+    const random = Math.random();
+    const count = random < 0.2 ? 3 : random < 0.75 ? 2 : 1;
+    let delay = 0;
+    for (let i = 0; i < count; i += 1) {
+      if (i > 0) delay += 0.008 + Math.random() * 0.014;
+      stroke(audio, {
+        gain: 0.5 * KEY_LOUDNESS,
+        pitch: 0.95 + Math.random() * 0.5,
+        delay,
+      });
     }
   });
 }
 
 export function lock(progress: number) {
-  schedule("lock", 28, () => {
-    const p = Math.max(0, Math.min(1, progress));
-    const scalePosition = p * (PENTATONIC.length - 1);
-    const index = Math.floor(scalePosition);
-    const remainder = scalePosition - index;
-    const startFreq = noteFromScale(index, 1);
-    const endFreq = noteFromScale(Math.min(index + 1, PENTATONIC.length - 1), 1);
-    const freq = startFreq * (endFreq / startFreq) ** remainder;
-    tone({ type: "sine", freq, dur: 0.07, gain: 0.07, attack: 0.006 });
-    noise({ freq: 4800, q: 2, dur: 0.012, gain: 0.009 });
+  schedule("lock", 30, (audio) => {
+    stroke(audio, { gain: 0.95 * KEY_LOUDNESS, pitch: 0.88 });
+    const p = clamp(progress, 0, 1) * (PENTATONIC.length - 1);
+    const index = Math.floor(p);
+    const fraction = p - index;
+    const first = noteFromScale(index, 1);
+    const second = noteFromScale(Math.min(index + 1, PENTATONIC.length - 1), 1);
+    const freq = first * (second / first) ** fraction;
+    tone({ type: "sine", freq, dur: 0.1, gain: 0.13, attack: 0.008 }, audio);
   });
 }
 
 export function decoded() {
-  playArpeggio("decoded", 250, [440, 523.25, 659.25, 783.99], 0.13);
+  schedule("decoded", 250, (audio) => {
+    stroke(audio, { gain: 1.1 * KEY_LOUDNESS, pitch: 0.62 });
+    playArpeggio(audio, [392, 493.88, 587.33, 783.99], {
+      gain: 0.15,
+      duration: 0.18,
+      shimmer: 0.035,
+    });
+  });
 }
 
 export function click() {
-  schedule("click", 65, () => {
-    noise({ freq: 1150, q: 1.5, dur: 0.045, gain: 0.09 });
-    tone({ type: "sine", freq: 190, freqEnd: 115, dur: 0.065, gain: 0.11, attack: 0.003 });
-    noise({ freq: 3200, q: 2, dur: 0.018, gain: 0.025, delay: 0.085 });
+  schedule("click", 55, () => {
+    noise({ freq: 1700, q: 1.3, dur: 0.045, gain: 0.24, attack: 0.002 });
+    tone({
+      type: "sine",
+      freq: 320,
+      freqEnd: 110,
+      dur: 0.075,
+      gain: 0.26,
+      attack: 0.003,
+    });
+    noise({
+      freq: 3600,
+      q: 2,
+      dur: 0.018,
+      gain: 0.07,
+      delay: 0.09,
+      attack: 0.001,
+    });
   });
 }
 
-export function whoosh(ms: number, strength: number) {
-  schedule("whoosh", 140, () => {
-    const dur = Math.max(0.08, Math.min(ms, 780)) / 1000;
-    const level = Math.max(0.01, Math.min(strength, 1)) * 0.055;
-    noise({ freq: 350, freqEnd: 2400, q: 0.7, dur, gain: level, filter: "lowpass" });
-  });
+export function whoosh(durMs = 420, strength = 1) {
+  void durMs;
+  void strength;
+  // cursor sounds removed
 }
 
-export function select(ms: number) {
-  schedule("select", 300, () => {
-    const dur = Math.max(0.08, Math.min(ms, 780)) / 1000;
-    noise({ freq: 450, freqEnd: 3000, q: 0.8, dur, gain: 0.045, filter: "lowpass" });
-    tone({ type: "sawtooth", freq: 260, freqEnd: 660, dur, gain: 0.018, attack: 0.08 });
-  });
+export function select(durMs = 780) {
+  void durMs;
+  // cursor sounds removed
 }
 
 export function dot(index: number) {
   schedule("dot", 100, () => {
     const freq = noteFromScale(Math.max(0, Math.floor(index)), 2);
-    tone({ type: "sine", freq, dur: 0.085, gain: 0.035, attack: 0.01 });
+    tone({ type: "sine", freq, dur: 0.09, gain: 0.075, attack: 0.01 });
   });
 }
 
 export function think() {
   schedule("think", 250, () => {
-    tone({ type: "sine", freq: 440, dur: 0.12, gain: 0.025, attack: 0.02 });
-    tone({ type: "sine", freq: 523.25, dur: 0.12, gain: 0.025, delay: 0.16, attack: 0.02 });
+    tone({ type: "sine", freq: 440, dur: 0.14, gain: 0.06, attack: 0.02 });
+    tone({
+      type: "sine",
+      freq: 523.25,
+      dur: 0.14,
+      gain: 0.06,
+      delay: 0.16,
+      attack: 0.02,
+    });
   });
 }
 
 export function msgIn() {
   schedule("msgIn", 120, () => {
-    tone({ type: "sine", freq: 659.25, dur: 0.09, gain: 0.05 });
-    tone({ type: "sine", freq: 783.99, dur: 0.12, gain: 0.04, delay: 0.1 });
+    tone({ type: "sine", freq: 659.25, dur: 0.11, gain: 0.1 });
+    tone({ type: "sine", freq: 783.99, dur: 0.14, gain: 0.09, delay: 0.11 });
   });
 }
 
 export function msgOut() {
   schedule("msgOut", 120, () => {
-    tone({ type: "triangle", freq: 523.25, freqEnd: 783.99, dur: 0.065, gain: 0.045 });
+    tone({
+      type: "triangle",
+      freq: 523.25,
+      freqEnd: 783.99,
+      dur: 0.085,
+      gain: 0.09,
+    });
   });
 }
 
 export function swap() {
   schedule("swap", 120, () => {
-    noise({ freq: 500, freqEnd: 1800, q: 0.8, dur: 0.11, gain: 0.035, filter: "lowpass" });
-    tone({ type: "triangle", freq: 330, freqEnd: 494, dur: 0.15, gain: 0.045 });
+    noise({
+      freq: 500,
+      freqEnd: 1800,
+      q: 0.8,
+      dur: 0.13,
+      gain: 0.085,
+      attack: 0.015,
+      filter: "lowpass",
+    });
+    tone({ type: "triangle", freq: 330, freqEnd: 494, dur: 0.17, gain: 0.1 });
   });
 }
 
 export function build() {
   schedule("build", 180, () => {
-    noise({ freq: 180, freqEnd: 900, q: 0.65, dur: 0.5, gain: 0.075, filter: "lowpass" });
-    tone({ type: "sine", freq: 110, freqEnd: 330, dur: 0.48, gain: 0.055, attack: 0.12 });
+    noise({
+      freq: 180,
+      freqEnd: 900,
+      q: 0.65,
+      dur: 0.5,
+      gain: 0.15,
+      attack: 0.12,
+      filter: "lowpass",
+    });
+    tone({
+      type: "sine",
+      freq: 110,
+      freqEnd: 330,
+      dur: 0.48,
+      gain: 0.12,
+      attack: 0.12,
+    });
   });
 }
 
 export function theme(toDark: boolean) {
-  schedule("theme", 200, () => {
-    const start = toDark ? 740 : 330;
-    const end = toDark ? 330 : 740;
+  schedule("theme", 200, (audio) => {
+    const startFreq = toDark ? 740 : 330;
+    const endFreq = toDark ? 330 : 740;
     noise({
       freq: toDark ? 1800 : 350,
       freqEnd: toDark ? 350 : 1800,
       q: 0.8,
-      dur: 0.42,
-      gain: 0.04,
+      dur: 0.62,
+      gain: 0.1,
+      attack: 0.12,
       filter: "lowpass",
+    }, audio);
+    tone({
+      type: "triangle",
+      freq: startFreq,
+      freqEnd: endFreq,
+      dur: 0.62,
+      gain: 0.12,
+      attack: 0.04,
+    }, audio);
+    tone({
+      type: "sine",
+      freq: endFreq,
+      dur: 0.13,
+      gain: 0.1,
+      delay: 0.42,
+    }, audio);
+    stroke(audio, {
+      gain: 0.55 * KEY_LOUDNESS,
+      pitch: toDark ? 0.78 : 1.18,
+      delay: 0.62,
     });
-    tone({ type: "triangle", freq: start, freqEnd: end, dur: 0.42, gain: 0.05, attack: 0.04 });
-    tone({ type: "sine", freq: end, dur: 0.11, gain: 0.04, delay: 0.42 });
   });
 }
 
 export function complete() {
-  playArpeggio("complete", 400, [392, 493.88, 587.33, 783.99], 0.2);
+  schedule("complete", 400, (audio) => {
+    playArpeggio(audio, [392, 493.88, 587.33, 783.99], {
+      gain: 0.16,
+      duration: 0.2,
+      shimmer: 0.035,
+    });
+  });
 }
 
 export function confirm() {
-  schedule("confirm", 200, () => {
-    tone({ type: "sine", freq: 587.33, dur: 0.09, gain: 0.045 });
-    tone({ type: "sine", freq: 783.99, dur: 0.12, gain: 0.045, delay: 0.11 });
+  schedule("confirm", 160, (audio) => {
+    stroke(audio, { gain: 0.48 * KEY_LOUDNESS, pitch: 1.05 });
+    tone({ type: "sine", freq: 587.33, dur: 0.1, gain: 0.12 });
+    tone({
+      type: "sine",
+      freq: 783.99,
+      dur: 0.13,
+      gain: 0.12,
+      delay: 0.12,
+    });
   });
 }

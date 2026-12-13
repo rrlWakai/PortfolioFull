@@ -13,9 +13,9 @@ export const SoundToggle = () => {
       onClick={() => setSfxEnabled(!isSfxEnabled())}
     >
       {enabled ? (
-        <Volume2 size={17} strokeWidth={1.5} />
+        <Volume2 size={20} strokeWidth={1.5} />
       ) : (
-        <VolumeX size={17} strokeWidth={1.5} />
+        <VolumeX size={20} strokeWidth={1.5} />
       )}
     </button>
   );

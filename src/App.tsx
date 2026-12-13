@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "./components/ui/ThemeToggle";
 import { SoundToggle } from "./components/ui/SoundToggle";
+import { SoundGate } from "./components/ui/SoundGate";
 import { FakeCursor } from "./components/ui/FakeCursor";
 import { Navbar } from "./components/nav/Navbar";
 import { HeroSection } from "./components/hero/Hero";
@@ -85,12 +86,13 @@ export default function App({ initialPath }: AppProps) {
   return (
     <div>
       <SeoManager path={currentPath} />
-      <ThemeToggle />
       <SoundToggle />
+      <ThemeToggle />
       {isCertificationsPage ? (
         <CertificationsPage onNavigateHome={() => navigate("/")} />
       ) : isHomePage ? (
         <>
+          <SoundGate />
           <Navbar cursorRef={cursorRef} />
           <main>
             <HeroSection cursorRef={cursorRef} />
