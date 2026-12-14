@@ -27,7 +27,7 @@ export const projects: Project[] = [
       'Luxury resort booking platform with a client-facing availability calendar connected to Supabase and online payments through PayMongo.',
     stack: ['Supabase', 'PayMongo', 'TypeScript'],
     liveUrl: 'https://premier-rentalss-7x33.vercel.app/',
-    embedAllowed: false,
+    embedAllowed: true,
   },
   {
     id: 'yuhrum',
