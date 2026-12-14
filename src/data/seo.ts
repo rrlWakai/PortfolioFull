@@ -53,6 +53,12 @@ const coreRoutes: SeoRoute[] = [
     description:
       'View Rhen-Rhen Lumbo’s software development, networking, and technology certificates.',
   },
+  {
+    path: '/tech-stack/',
+    title: 'Tech Stack | Rhen-Rhen Lumbo',
+    description:
+      'React, TypeScript, Supabase, and other tools for building booking systems for resorts and villas in the Philippines.',
+  },
 ]
 
 export const INDEXABLE_ROUTES: SeoRoute[] = [

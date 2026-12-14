@@ -3,9 +3,11 @@ import {
   SiReact, SiVite, SiTailwindcss, SiTypescript,
   SiSupabase, SiNodedotjs, SiPostgresql,
   SiGithub, SiVercel,
-  SiFreecodecamp, SiCisco
+  SiFreecodecamp, SiCisco, SiFramer, SiGreensock, SiLaravel,
+  SiWireshark, SiHoppscotch
 } from 'react-icons/si'
-import { SquareTerminal } from 'lucide-react'
+import { SquareTerminal, Wand2, Layers, MessageSquareText } from 'lucide-react'
+import { projects } from './projects'
 
 export interface TechItem {
   name: string
@@ -136,3 +138,113 @@ export const recognitionData: RecognitionItem[] = [
     description: 'Enterprise technology and cloud skills.'
   }
 ]
+
+export type TechLevel = 'daily' | 'regular' | 'learning'
+
+export interface TechPageItem extends TechItem {
+  level: TechLevel
+  usedFor?: string
+  projects?: string[]
+  url?: string
+}
+
+export interface TechPageGroup {
+  id: string
+  category: string
+  blurb?: string
+  items: TechPageItem[]
+}
+
+function fromHome(name: string, extra: Omit<TechPageItem, keyof TechItem>): TechPageItem {
+  const item = techStackData.flatMap((group) => group.items).find((candidate) => candidate.name === name)
+  if (!item) throw new Error(`Tech stack item "${name}" was not found in techStackData`)
+  return { ...item, ...extra }
+}
+
+// Add another tool by appending one object to a group's items array.
+// Use fromHome(...) for a tool already shown on the portfolio home section.
+export const techStackPageData: TechPageGroup[] = [
+  {
+    id: 'frontend',
+    category: 'Frontend',
+    blurb: 'Interfaces and motion for responsive booking and e-commerce experiences.',
+    items: [
+      fromHome('React', { level: 'daily', usedFor: 'Building component-based booking, checkout, and portfolio interfaces.', projects: ['krib', 'premier', 'yuhrum'], url: 'https://react.dev' }),
+      fromHome('Vite', { level: 'daily', usedFor: 'Running local development and producing optimized production builds.', projects: ['krib'], url: 'https://vite.dev' }),
+      fromHome('Tailwind CSS', { level: 'daily', usedFor: 'Building responsive layouts and reusable UI styles.', url: 'https://tailwindcss.com' }),
+      fromHome('TypeScript', { level: 'daily', usedFor: 'Typing application data, components, and build-time logic.', projects: ['premier'], url: 'https://www.typescriptlang.org' }),
+      { name: 'Framer Motion', color: '#b8a4ff', icon: 'simple', simpleIcon: SiFramer, description: 'Declarative motion and layout animations for React interfaces.', level: 'daily', usedFor: 'Adding transitions and entrance motion to interactive sections.', url: 'https://motion.dev' },
+      { name: 'GSAP', color: '#88ce02', icon: 'simple', simpleIcon: SiGreensock, description: 'Timeline-based animation for coordinated browser motion.', level: 'daily', usedFor: 'Creating precise sequences for portfolio interactions.', url: 'https://gsap.com' },
+      { name: 'Lenis', color: '#f0eee8', icon: 'lucide', lucideIcon: Wand2, description: 'Smooth, controllable in-page scrolling.', level: 'daily', usedFor: 'Smoothing section navigation and long-page movement.', url: 'https://lenis.darkroom.engineering' },
+      { name: 'Lucide React', color: '#f97316', icon: 'lucide', lucideIcon: Layers, description: 'A consistent set of React-native interface icons.', level: 'daily', usedFor: 'Providing lightweight interface icons throughout the portfolio.', url: 'https://lucide.dev' },
+    ],
+  },
+  {
+    id: 'backend-data',
+    category: 'Backend and Data',
+    blurb: 'Data, authentication, runtime tools, and project integrations.',
+    items: [
+      fromHome('Supabase', { level: 'daily', usedFor: 'Using PostgreSQL-backed tables, auth, and RPC functions for booking and commerce flows.', projects: ['krib', 'premier'], url: 'https://supabase.com' }),
+      fromHome('Node.js', { level: 'daily', usedFor: 'Running scripts and server-side tooling for web projects.', url: 'https://nodejs.org' }),
+      fromHome('PostgreSQL', { level: 'daily', usedFor: 'Modeling relational data behind Supabase-backed applications.', projects: ['krib', 'premier'], url: 'https://www.postgresql.org' }),
+      { name: 'Semaphore', color: '#ef3340', icon: 'lucide', lucideIcon: MessageSquareText, description: 'SMS delivery service used in hospitality booking workflows.', level: 'regular', usedFor: 'Sending booking updates and text notifications for reservation systems.', projects: ['krib'], url: 'https://semaphore.co' },
+      { name: 'Laravel', color: '#ff2d20', icon: 'simple', simpleIcon: SiLaravel, description: 'A PHP framework for structured server-side applications.', level: 'learning', usedFor: 'Building school projects with routing, controllers, and database-backed features.', url: 'https://laravel.com' },
+    ],
+  },
+  {
+    id: 'workflow-ai',
+    category: 'Workflow and AI',
+    blurb: 'Deployment, source control, and coding assistance.',
+    items: [
+      fromHome('GitHub', { level: 'daily', usedFor: 'Tracking source changes and hosting project repositories.', url: 'https://github.com' }),
+      fromHome('Vercel', { level: 'daily', usedFor: 'Deploying portfolio, booking, and e-commerce web projects.', projects: ['krib', 'premier', 'yuhrum'], url: 'https://vercel.com' }),
+      fromHome('Codex', { level: 'daily', usedFor: 'Reviewing code, making small refactors, and running focused test checks.', url: 'https://openai.com/codex' }),
+    ],
+  },
+  {
+    id: 'networking-tools',
+    category: 'Networking and Tools',
+    blurb: 'Lab tools for networking coursework and API investigation.',
+    items: [
+      { name: 'Cisco Packet Tracer', color: '#049fd9', icon: 'simple', simpleIcon: SiCisco, description: 'A network simulation environment for routing and topology labs.', level: 'regular', usedFor: 'Studying multi-subnet routing and network design in coursework labs.', url: 'https://www.netacad.com/courses/packet-tracer' },
+      { name: 'Wireshark', color: '#1679a7', icon: 'simple', simpleIcon: SiWireshark, description: 'A packet analyzer for inspecting captured network traffic.', level: 'regular', usedFor: 'Reviewing packet captures and protocol traffic in coursework labs.', url: 'https://www.wireshark.org' },
+      { name: 'Hoppscotch', color: '#10b981', icon: 'simple', simpleIcon: SiHoppscotch, description: 'An API request tool for developing and testing endpoints.', level: 'regular', usedFor: 'Sending API requests and checking responses during development labs.', url: 'https://hoppscotch.io' },
+    ],
+  },
+]
+
+export function slugifyToolName(name: string): string {
+  return name.toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
+export function validateTechPageData() {
+  const names = new Set<string>()
+  const projectIds = new Set(projects.map((project) => project.id))
+
+  for (const group of techStackPageData) {
+    for (const item of group.items) {
+      if (names.has(item.name)) throw new Error(`Duplicate tech stack page item: "${item.name}"`)
+      names.add(item.name)
+      if (item.url && !/^https:\/\//.test(item.url)) {
+        throw new Error(`Tech stack item "${item.name}" has a non-HTTPS URL`)
+      }
+      for (const projectId of item.projects ?? []) {
+        if (!projectIds.has(projectId)) {
+          throw new Error(`Tech stack item "${item.name}" references unknown project "${projectId}"`)
+        }
+      }
+    }
+  }
+
+  const slugs = new Set<string>()
+  for (const item of techStackPageData.flatMap((group) => group.items)) {
+    const slug = slugifyToolName(item.name)
+    if (!slug) throw new Error(`Tech stack item "${item.name}" has an empty URL slug`)
+    if (slugs.has(slug)) throw new Error(`Duplicate tech stack page slug: "${slug}"`)
+    slugs.add(slug)
+  }
+}
+
+if (import.meta.env.DEV) validateTechPageData()

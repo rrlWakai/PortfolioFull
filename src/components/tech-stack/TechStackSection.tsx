@@ -7,8 +7,12 @@ import {
 } from 'react'
 import { techStackData, type TechItem } from '../../data/techStack'
 import { useReducedMotion } from '../../lib/motion'
+import { ArrowUpRight } from 'lucide-react'
 
 type CustomStyle = CSSProperties & Record<string, string | number>
+type TechStackSectionProps = {
+  onNavigateToTechStack: () => void
+}
 
 // Flattened once: every tile carries its own group label.
 const tiles = techStackData.flatMap((group) =>
@@ -27,7 +31,7 @@ function TechIcon({ item }: { item: TechItem }) {
   return null
 }
 
-export const TechStackSection = () => {
+export const TechStackSection = ({ onNavigateToTechStack }: TechStackSectionProps) => {
   const [selected, setSelected] = useState(0)
   const [hovered, setHovered] = useState<number | null>(null)
   const [scanning, setScanning] = useState(false)
@@ -159,6 +163,24 @@ export const TechStackSection = () => {
           ))}
         </div>
       </div>
+      <a
+        className="rc-all-link"
+        href="/tech-stack/"
+        onClick={(event) => {
+          if (
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          ) return
+          event.preventDefault()
+          onNavigateToTechStack()
+        }}
+      >
+        View full stack
+        <ArrowUpRight size={16} aria-hidden="true" />
+      </a>
     </section>
   )
 }

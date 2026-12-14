@@ -652,3 +652,5 @@ export function confirm() {
     });
   });
 }
+
+export const sfx = { swap, click, tick }

@@ -14,8 +14,10 @@ import { ProjectsSection } from "./components/projects/ProjectsSection";
 import { GallerySection } from "./components/gallery/GallerySection";
 import { ConnectSection } from "./components/connect/ConnectSection";
 import { CertificationsPage } from "./components/certifications/CertificationsPage";
+import { TechStackPage } from "./components/tech-stack/TechStackPage";
 import { ContentPage } from "./components/pages/ContentPage";
 import { getSeoRoute, getStructuredData, normalizePath, SITE_URL } from "./data/seo";
+import { useReducedMotion } from "./lib/motion";
 
 function SeoManager({ path }: { path: string }) {
   const route = getSeoRoute(path);
@@ -69,7 +71,9 @@ export default function App({ initialPath }: AppProps) {
   );
   const currentPath = normalizePath(path);
   const isCertificationsPage = currentPath === "/certifications";
+  const isTechStackPage = currentPath === "/tech-stack";
   const isHomePage = currentPath === "/";
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     const handlePopState = () => setPath(window.location.pathname);
@@ -83,6 +87,19 @@ export default function App({ initialPath }: AppProps) {
     window.scrollTo({ top: 0, behavior: "auto" });
   }, []);
 
+  useEffect(() => {
+    if (!isHomePage || typeof window === "undefined") return
+    if (!window.location.hash) return
+    const frame = window.requestAnimationFrame(() => {
+      const id = decodeURIComponent(window.location.hash.slice(1))
+      document.getElementById(id)?.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "start",
+      })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [isHomePage, reduceMotion, path])
+
   return (
     <div>
       <SeoManager path={currentPath} />
@@ -90,6 +107,12 @@ export default function App({ initialPath }: AppProps) {
       <ThemeToggle />
       {isCertificationsPage ? (
         <CertificationsPage onNavigateHome={() => navigate("/")} />
+      ) : isTechStackPage ? (
+        <TechStackPage
+          onNavigateHome={() => navigate("/")}
+          onNavigateSection={() => navigate("/#stack")}
+          onNavigateProject={(id) => navigate(`/projects/${id}/`)}
+        />
       ) : isHomePage ? (
         <>
           <SoundGate />
@@ -97,7 +120,7 @@ export default function App({ initialPath }: AppProps) {
           <main>
             <HeroSection cursorRef={cursorRef} />
             <AboutSection />
-            <TechStackSection />
+            <TechStackSection onNavigateToTechStack={() => navigate("/tech-stack/")} />
             <RecognitionSection onNavigateToCertifications={() => navigate("/certifications/")} />
             <ServicesSection />
             <ProcessSection />

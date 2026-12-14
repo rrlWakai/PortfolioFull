@@ -39,6 +39,7 @@ function PageNavigation() {
         <a href="/services/">Services</a>
         <a href="/projects/">Projects</a>
         <a href="/about/">About</a>
+        <a href="/tech-stack/">Tech Stack</a>
         <a href="/faq/">FAQ</a>
         <a href="/contact/">Contact</a>
       </nav>
@@ -50,6 +51,7 @@ function PageFooter() {
   return (
     <footer className="seo-footer">
       <a href="/">Rhen-Rhen Lumbo</a>
+      <a href="/tech-stack/">Tech Stack</a>
       <a href="/contact/">Discuss a project</a>
     </footer>
   )
@@ -68,7 +70,7 @@ function ProjectsIndex() {
         {projects.map((project) => (
           <article className="seo-card" key={project.id}>
             <p className="seo-eyebrow">
-              {project.id === 'techelite' ? 'OTHER WORK · E-COMMERCE' : 'PROJECT'}
+              PROJECT
             </p>
             <p className="seo-eyebrow">{project.stack.slice(0, 3).join(' · ')}</p>
             <h2>{project.name}</h2>
@@ -105,7 +107,7 @@ function ProjectCaseStudy({ projectId }: { projectId: string }) {
   return (
     <>
       <p className="seo-eyebrow">
-        {project.id === 'techelite' ? 'OTHER WORK · E-COMMERCE CASE STUDY' : 'PROJECT CASE STUDY'}
+        PROJECT CASE STUDY
       </p>
       <h1>{project.name}</h1>
       <p className="seo-lede">{project.description}</p>

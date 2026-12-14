@@ -1,82 +1,42 @@
-import { useState, useEffect, useRef, useCallback, CSSProperties } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { CursorArrow } from '../ui/FakeCursor'
-import { projects, CAL_HIGHLIGHTS, type Project } from '../../data/projects'
+import { projects, type Project } from '../../data/projects'
 import * as sfx from '../../lib/sfx'
 
-const CAL_COUNT = 35
+function LiveProjectPreview({ project }: { project: Project }) {
+  const [iframeFailed, setIframeFailed] = useState(false)
+  const [iframeLoaded, setIframeLoaded] = useState(false)
 
-function ProjectVisual({ project }: { project: Project }) {
-  const visualClass =
-    project.visual === 'arch'
-      ? 'v-arch'
-      : project.visual === 'cal'
-        ? 'v-cal'
-        : project.visual === 'enso'
-          ? 'v-enso'
-          : 'v-grid'
-
-  if (project.visual === 'cal') {
+  if (!project.embedAllowed || iframeFailed) {
     return (
-      <div className={`vis ${visualClass}`}>
-        {Array.from({ length: CAL_COUNT }, (_, i) => (
-          <span key={i} className={CAL_HIGHLIGHTS.includes(i) ? 'x' : undefined} />
-        ))}
+      <div className="pj-live-fallback" role="status">
+        <p>Live website preview unavailable</p>
+        <h4>{project.name}</h4>
+        <a
+          href={project.liveUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open Live Website
+        </a>
       </div>
     )
   }
-  if (project.visual === 'enso') {
-    return (
-      <div className={`vis ${visualClass}`}>
-        <em>Ask the concierge</em>
-      </div>
-    )
-  }
-  if (project.visual === 'grid') {
-    return (
-      <div className={`vis ${visualClass}`}>
-        <span />
-        <span />
-        <span />
-        <span />
-      </div>
-    )
-  }
-  return <div className={`vis ${visualClass}`} />
-}
 
-function ProjectPreview({ project }: { project: Project }) {
-  const style = {
-    '--bg': project.theme.bg,
-    '--fg': project.theme.fg,
-    '--ac': project.theme.ac,
-    fontFamily: project.theme.font,
-  } as CSSProperties
   return (
-    <div className="pg" style={style}>
-      <nav>
-        <b>{project.brand}</b>
-        {project.nav.map((n) => (
-          <span key={n}>{n}</span>
-        ))}
-        <u>{project.cta}</u>
-      </nav>
-      <div className="hero">
-        <div>
-          <h4>{project.heading}</h4>
-          <p>{project.sub}</p>
-          <u className="btn">{project.cta}</u>
-        </div>
-        <ProjectVisual project={project} />
-      </div>
-      <div className="cards">
-        {project.cards.map(([title, desc]) => (
-          <div key={title}>
-            <b>{title}</b>
-            <p>{desc}</p>
-          </div>
-        ))}
-      </div>
-      <footer>{project.brand}</footer>
+    <div className={`pj-live-wrap${iframeLoaded ? ' is-loaded' : ''}`}>
+      {!iframeLoaded && <div className="pj-live-loading" aria-live="polite">Loading {project.name}</div>}
+      <iframe
+        key={project.liveUrl}
+        src={project.liveUrl}
+        title={`${project.name} live website preview`}
+        loading="lazy"
+        className="pj-live-frame"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+        onLoad={() => setIframeLoaded(true)}
+        onError={() => setIframeFailed(true)}
+      />
     </div>
   )
 }
@@ -190,7 +150,7 @@ export const ProjectsSection = () => {
 
   const demo = useCallback(() => {
     if (!autoDemo) return
-    const order = [1, 2, 3, 0]
+    const order = [0, 1, 2, 0]
     let k = 0
 
     if (curRef.current && screenRef.current) {
@@ -305,7 +265,7 @@ export const ProjectsSection = () => {
     <section className="wrap pj" id="projects">
       <header>
         <h2>Projects</h2>
-        <p>Four booking and commerce builds. Click through the tabs and scroll the screen like you would on a real machine.</p>
+        <p>Three live web projects. Explore each website directly inside the interactive browser.</p>
       </header>
       <div className="pj-stage" id="pjStage" ref={stageRef}>
         <div className={laptopClass} id="pjLaptop" ref={laptopRef}>
@@ -353,7 +313,7 @@ export const ProjectsSection = () => {
                 aria-label="Project preview"
                 style={{ opacity: viewOpacity }}
               >
-                <ProjectPreview project={project} />
+                <LiveProjectPreview key={project.id} project={project} />
               </div>
               <div className="pj-cur" id="pjCur" ref={curRef} aria-hidden="true">
                 <CursorArrow />
