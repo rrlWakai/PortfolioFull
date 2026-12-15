@@ -37,6 +37,6 @@ export const projects: Project[] = [
       'Luxury, minimalist villa rental site with a Japanese-influenced design and a Gemini-powered concierge chatbot.',
     stack: ['Gemini concierge', 'Minimalist design'],
     liveUrl: 'https://yuh-rum.vercel.app/',
-    embedAllowed: false,
+    embedAllowed: true,
   },
 ]
