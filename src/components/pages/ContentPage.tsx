@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { projects } from '../../data/projects'
 import { getSeoRoute, normalizePath } from '../../data/seo'
 
@@ -41,7 +42,7 @@ function PageNavigation() {
         <a href="/about/">About</a>
         <a href="/tech-stack/">Tech Stack</a>
         <a href="/faq/">FAQ</a>
-        <a href="/contact/">Contact</a>
+        <a href="/#connect">Connect</a>
       </nav>
     </header>
   )
@@ -52,7 +53,7 @@ function PageFooter() {
     <footer className="seo-footer">
       <a href="/">Rhen-Rhen Lumbo</a>
       <a href="/tech-stack/">Tech Stack</a>
-      <a href="/contact/">Discuss a project</a>
+      <a href="/?connectGuide=1#connect">Discuss a project</a>
     </footer>
   )
 }
@@ -212,7 +213,7 @@ function PageContent({ path }: { path: string }) {
           services and setup.
         </p>
         <p>
-          <a className="seo-cta" href="/contact/">
+          <a className="seo-cta" href="/?connectGuide=1#connect">
             Discuss your property
           </a>
         </p>
@@ -235,7 +236,7 @@ function PageContent({ path }: { path: string }) {
           around how their property operates.
         </p>
         <p>
-          <a className="seo-cta" href="/contact/">
+          <a className="seo-cta" href="/?connectGuide=1#connect">
             Discuss a project
           </a>
         </p>
@@ -264,28 +265,7 @@ function PageContent({ path }: { path: string }) {
     )
   }
 
-  if (currentPath === '/contact') {
-    return (
-      <>
-        <p className="seo-eyebrow">CONTACT</p>
-        <h1>Tell me about your property</h1>
-        <p className="seo-lede">
-          Tell me how guests book today and what you want to improve. I’ll follow up
-          to discuss the scope, quote, and timeline.
-        </p>
-        <p className="seo-placeholder">
-          The inquiry chat is currently a frontend-only preview; it does not send
-          or store submissions. [PLACEHOLDER: add a working contact email or form
-          endpoint before publishing.]
-        </p>
-        <p>
-          <a className="seo-cta" href="/#connect">
-            Open the project inquiry
-          </a>
-        </p>
-      </>
-    )
-  }
+  if (currentPath === '/contact') return <ContactRedirect />
 
   return (
     <>
@@ -298,6 +278,21 @@ function PageContent({ path }: { path: string }) {
         Browse certificates
       </a>
     </>
+  )
+}
+
+function ContactRedirect() {
+  useEffect(() => {
+    window.location.replace('/?connectGuide=1#connect')
+  }, [])
+
+  return (
+    <p className="seo-lede">
+      Taking you to the project inquiry.{' '}
+      <a className="seo-text-link" href="/?connectGuide=1#connect">
+        Continue to Connect
+      </a>
+    </p>
   )
 }
 

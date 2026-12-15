@@ -15,9 +15,8 @@ import {
 } from './chatTypes'
 import {
   INITIAL_INQUIRY_DATA,
-  validateEmail,
+  validateContact,
   validateName,
-  validatePhone,
   type InquiryData,
 } from './inquiryTypes'
 
@@ -179,9 +178,8 @@ export const ContactDialog = ({ open, onClose, returnFocusRef }: ContactDialogPr
   const handleTextChange = (val: string) => {
     setTextValue(val)
     if (error) {
-      if (stage === 'name' && !validateName(val)) setError(null)
-      if (stage === 'phone' && !validatePhone(val)) setError(null)
-      if (stage === 'email' && !validateEmail(val)) setError(null)
+      if (stage === 'name' && validateName(val) === null) setError(null)
+      if (stage === 'contact' && validateContact(val) === null) setError(null)
     }
   }
 
@@ -208,47 +206,26 @@ export const ContactDialog = ({ open, onClose, returnFocusRef }: ContactDialogPr
           setMessages((prev) => [
             ...prev,
             makeAssistantText(`Nice to meet you, ${trimmed}!`),
-            makeAssistantText("What's the best number to reach you?"),
+            makeAssistantText('How can I reach you?'),
+            makeAssistantText(
+              'Share your phone number or email address. Whichever works best for you.'
+            ),
           ])
-          setStage('phone')
+          setStage('contact')
         })
       }
       return
     }
 
-    if (stage === 'phone') {
-      const err = validatePhone(trimmed)
+    if (stage === 'contact') {
+      const err = validateContact(trimmed)
       if (err) {
         setError(err)
         return
       }
-      const nextData = { ...data, phone: trimmed }
-      setData(nextData)
-      setTextValue('')
-      setError(null)
-      setMessages((prev) => [...prev, makeVisitorText(trimmed)])
-
-      if (returnToSummary) {
-        pushSummaryAfterUpdate(nextData)
-      } else {
-        scheduleAssistantReply(360, () => {
-          setMessages((prev) => [
-            ...prev,
-            makeAssistantText("And what's your email address?"),
-          ])
-          setStage('email')
-        })
-      }
-      return
-    }
-
-    if (stage === 'email') {
-      const err = validateEmail(trimmed)
-      if (err) {
-        setError(err)
-        return
-      }
-      const nextData = { ...data, email: trimmed }
+      const nextData = trimmed.includes('@')
+        ? { ...data, phone: '', email: trimmed }
+        : { ...data, phone: trimmed, email: '' }
       setData(nextData)
       setTextValue('')
       setError(null)
@@ -411,24 +388,21 @@ export const ContactDialog = ({ open, onClose, returnFocusRef }: ContactDialogPr
 
     const labelMap: Record<EditableField, string> = {
       name: 'Update my name',
-      phone: 'Update my phone number',
-      email: 'Update my email address',
+      contact: 'Update my contact information',
       services: 'Update selected services',
       package: 'Update starting option',
       details: 'Update additional details',
     }
     const promptMap: Record<EditableField, string> = {
       name: 'Of course. What should I call you instead?',
-      phone: "No problem. What's the updated phone number?",
-      email: "Sure — what's the updated email address?",
+      contact: 'How can I reach you? Share your phone number or email address.',
       services: 'Which services should I note for your project?',
       package: 'How would you like to start?',
       details: 'Go ahead and share your updated project details.',
     }
 
     if (field === 'name') setTextValue(data.name)
-    else if (field === 'phone') setTextValue(data.phone)
-    else if (field === 'email') setTextValue(data.email)
+    else if (field === 'contact') setTextValue(data.email || data.phone)
     else if (field === 'details') setTextValue(data.message)
     else setTextValue('')
 

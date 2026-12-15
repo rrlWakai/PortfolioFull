@@ -46,7 +46,7 @@ export const ChatComposer = ({
   useEffect(() => {
     if (isTyping) return
     const timer = window.setTimeout(() => {
-      if (stage === 'name' || stage === 'phone' || stage === 'email') {
+      if (stage === 'name' || stage === 'contact') {
         inputRef.current?.focus()
       } else if (stage === 'details') {
         textareaRef.current?.focus()
@@ -71,19 +71,16 @@ export const ChatComposer = ({
     )
   }
 
-  if (stage === 'name' || stage === 'phone' || stage === 'email') {
+  if (stage === 'name' || stage === 'contact') {
     const placeholder =
       stage === 'name'
         ? 'Enter your name...'
-        : stage === 'phone'
-          ? '+63 9XX XXX XXXX'
-          : 'you@example.com'
+        : 'Enter your phone number or email address'
 
-    const inputType = stage === 'email' ? 'email' : stage === 'phone' ? 'tel' : 'text'
-    const autoComplete = stage === 'email' ? 'email' : stage === 'phone' ? 'tel' : 'name'
-    const inputMode = stage === 'email' ? 'email' : stage === 'phone' ? 'tel' : 'text'
-    const label =
-      stage === 'name' ? 'Your name' : stage === 'phone' ? 'Phone number' : 'Email address'
+    const inputType = 'text'
+    const autoComplete = stage === 'name' ? 'name' : 'on'
+    const inputMode = 'text'
+    const label = stage === 'name' ? 'Your name' : 'Phone number or email address'
 
     return (
       <div className="ch-composer">
@@ -106,6 +103,7 @@ export const ChatComposer = ({
             autoComplete={autoComplete}
             inputMode={inputMode}
             aria-label={label}
+            aria-required={stage === 'contact'}
             aria-invalid={Boolean(error)}
             className={`ch-input${error ? ' is-invalid' : ''}`}
             placeholder={placeholder}
@@ -116,7 +114,7 @@ export const ChatComposer = ({
             type="submit"
             className="ch-send"
             aria-label="Send response"
-            disabled={!textValue.trim()}
+            disabled={!textValue.trim() && stage !== 'contact'}
           >
             <ArrowUp size={17} strokeWidth={2.25} aria-hidden="true" />
           </button>
@@ -260,8 +258,7 @@ export const ChatComposer = ({
   if (stage === 'editing_pick') {
     const fields: Array<{ id: EditableField; label: string }> = [
       { id: 'name', label: 'Name' },
-      { id: 'phone', label: 'Phone' },
-      { id: 'email', label: 'Email' },
+      { id: 'contact', label: 'Contact information' },
       { id: 'services', label: 'Services' },
       { id: 'package', label: 'Package' },
       { id: 'details', label: 'Additional details' },

@@ -69,6 +69,7 @@ export default function App({ initialPath }: AppProps) {
   const [path, setPath] = useState(
     initialPath ?? (typeof window !== "undefined" ? window.location.pathname : "/"),
   );
+  const [navigationVersion, setNavigationVersion] = useState(0);
   const currentPath = normalizePath(path);
   const isCertificationsPage = currentPath === "/certifications";
   const isTechStackPage = currentPath === "/tech-stack";
@@ -76,14 +77,25 @@ export default function App({ initialPath }: AppProps) {
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
-    const handlePopState = () => setPath(window.location.pathname);
+    const handlePopState = () => {
+      setPath(window.location.pathname);
+      setNavigationVersion((version) => version + 1);
+    };
+    const handleHashChange = () => {
+      setNavigationVersion((version) => version + 1);
+    };
     window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    window.addEventListener("hashchange", handleHashChange);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener("hashchange", handleHashChange);
+    };
   }, []);
 
   const navigate = useCallback((to: string) => {
     window.history.pushState(null, "", to);
     setPath(window.location.pathname);
+    setNavigationVersion((version) => version + 1);
     window.scrollTo({ top: 0, behavior: "auto" });
   }, []);
 
@@ -92,13 +104,14 @@ export default function App({ initialPath }: AppProps) {
     if (!window.location.hash) return
     const frame = window.requestAnimationFrame(() => {
       const id = decodeURIComponent(window.location.hash.slice(1))
-      document.getElementById(id)?.scrollIntoView({
-        behavior: reduceMotion ? "auto" : "smooth",
-        block: "start",
-      })
+      const target = document.getElementById(id)
+      if (!target) return
+      const navHeight = document.querySelector<HTMLElement>(".nb")?.getBoundingClientRect().height ?? 0
+      const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top - navHeight - 8)
+      window.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" })
     })
     return () => window.cancelAnimationFrame(frame)
-  }, [isHomePage, reduceMotion, path])
+  }, [isHomePage, reduceMotion, path, navigationVersion])
 
   return (
     <div>

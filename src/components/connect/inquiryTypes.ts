@@ -1,4 +1,4 @@
-export type InquiryStepNumber = 1 | 2 | 3 | 4 | 5 | 6
+export type InquiryStepNumber = 1 | 2 | 3 | 4 | 5
 
 export type InquiryVisualState = InquiryStepNumber | 'complete'
 
@@ -18,7 +18,7 @@ export interface StepMeta {
   description: string
 }
 
-export const TOTAL_STEPS = 6
+export const TOTAL_STEPS = 5
 
 export const INQUIRY_STEPS: Record<InquiryStepNumber, StepMeta> = {
   1: {
@@ -30,29 +30,23 @@ export const INQUIRY_STEPS: Record<InquiryStepNumber, StepMeta> = {
   2: {
     step: 2,
     sectionLabel: 'CONTACT DETAILS',
-    question: "What's the best number to reach you?",
-    description: "I'll use this if we need to discuss your project.",
+    question: 'How can I reach you?',
+    description: 'Share your phone number or email address. Whichever works best for you.',
   },
   3: {
     step: 3,
-    sectionLabel: 'EMAIL ADDRESS',
-    question: 'Where can I send a response?',
-    description: 'An email address helps me get back to you with project details.',
-  },
-  4: {
-    step: 4,
     sectionLabel: 'PROJECT REQUIREMENTS',
     question: 'What can I help you build?',
     description: 'Choose the services that best describe your project.',
   },
-  5: {
-    step: 5,
+  4: {
+    step: 4,
     sectionLabel: 'PROJECT PACKAGE',
     question: 'How would you like to start?',
     description: 'Pick a starting point for your project.',
   },
-  6: {
-    step: 6,
+  5: {
+    step: 5,
     sectionLabel: 'PROJECT DETAILS',
     question: 'Tell me a little more about your project.',
     description: 'Share your ideas, requirements, goals, or anything else I should know.',
@@ -92,8 +86,7 @@ export function validateName(value: string): string | null {
 export function validatePhone(value: string): string | null {
   const trimmed = value.trim()
   if (!trimmed) return 'Please enter a phone number.'
-  if (/[a-zA-Z]/.test(trimmed)) return 'Please enter a valid phone number without letters.'
-  if (!/^[+\d\s().-]+$/.test(trimmed)) {
+  if (!/^\+?[\d\s().-]+$/.test(trimmed)) {
     return 'Phone number may only contain digits, spaces, +, parentheses, dots, or hyphens.'
   }
   const digits = trimmed.replace(/\D/g, '')
@@ -106,11 +99,29 @@ export function validatePhone(value: string): string | null {
 export function validateEmail(value: string): string | null {
   const trimmed = value.trim()
   if (!trimmed) return 'Please enter your email address.'
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
-  if (!emailPattern.test(trimmed)) {
+  const [localPart, domain] = trimmed.split('@')
+  const emailPattern =
+    /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,}$/i
+  if (
+    trimmed.length > 254 ||
+    !localPart ||
+    localPart.length > 64 ||
+    localPart.startsWith('.') ||
+    localPart.endsWith('.') ||
+    localPart.includes('..') ||
+    !domain ||
+    !emailPattern.test(trimmed)
+  ) {
     return 'Please enter a valid email address (e.g. you@example.com).'
   }
   return null
+}
+
+export function validateContact(value: string): string | null {
+  const trimmed = value.trim()
+  if (!trimmed) return 'Please enter your phone number or email address.'
+  const error = trimmed.includes('@') ? validateEmail(trimmed) : validatePhone(trimmed)
+  return error ? 'Please enter a valid email address or phone number.' : null
 }
 
 export function validateServices(services: string[]): string | null {
@@ -128,14 +139,12 @@ export function validateStep(step: InquiryStepNumber, data: InquiryData): string
     case 1:
       return validateName(data.name)
     case 2:
-      return validatePhone(data.phone)
+      return validateContact(data.email || data.phone)
     case 3:
-      return validateEmail(data.email)
-    case 4:
       return validateServices(data.services)
-    case 5:
+    case 4:
       return validatePackage(data.package)
-    case 6:
+    case 5:
       return null
   }
 }

@@ -114,26 +114,13 @@ export const ChatMessageList = ({
                       )}
                     </div>
                     <div className="ch-sum-item">
-                      <dt>Phone</dt>
-                      <dd>{msg.data.phone}</dd>
+                      <dt>Contact</dt>
+                      <dd>{msg.data.email || msg.data.phone}</dd>
                       {canEdit && (
                         <button
                           type="button"
                           className="ch-sum-edit"
-                          onClick={() => onEditField('phone')}
-                        >
-                          Edit
-                        </button>
-                      )}
-                    </div>
-                    <div className="ch-sum-item">
-                      <dt>Email</dt>
-                      <dd>{msg.data.email}</dd>
-                      {canEdit && (
-                        <button
-                          type="button"
-                          className="ch-sum-edit"
-                          onClick={() => onEditField('email')}
+                          onClick={() => onEditField('contact')}
                         >
                           Edit
                         </button>

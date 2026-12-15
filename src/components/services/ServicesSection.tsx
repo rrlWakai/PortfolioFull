@@ -233,7 +233,7 @@ export const ServicesSection = () => {
         </div>
       </div>
       <p className="sv-more">
-        <a href="/services/">See all services, including website redesigns</a>
+        <a href="/services/">See All Services</a>
       </p>
     </section>
   )

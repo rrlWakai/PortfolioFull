@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, useInView, useReducedMotion } from 'framer-motion'
 import { socialsData } from '../../data/socials'
 import { ContactDialog } from './ContactDialog'
+import { CursorArrow } from '../ui/FakeCursor'
 
 let hasWarnedMissingHrefs = false
 
@@ -11,16 +12,113 @@ const visibleSocials = socialsData.filter((s) => Boolean(s.href))
 export const ConnectSection = () => {
   const cardRef = useRef<HTMLDivElement>(null)
   const ctaRef = useRef<HTMLButtonElement>(null)
+  const guidanceCompletedRef = useRef(false)
   const cardInView = useInView(cardRef, { once: true, amount: 0.25 })
   const prefersReducedMotion = useReducedMotion()
   const [beamPlayed, setBeamPlayed] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [guidanceRequested, setGuidanceRequested] = useState(false)
+  const [guidanceVisible, setGuidanceVisible] = useState(false)
+  const [guidanceHighlighted, setGuidanceHighlighted] = useState(false)
+  const [guidancePressed, setGuidancePressed] = useState(false)
+  const [cursorVisible, setCursorVisible] = useState(false)
+  const [cursorPhase, setCursorPhase] = useState<'hidden' | 'appear' | 'move' | 'press' | 'fade'>('hidden')
+  const [cursorPoint, setCursorPoint] = useState({ x: 0, y: 0 })
+
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('connectGuide') !== '1') return
+    url.searchParams.delete('connectGuide')
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${url.pathname}${url.search}${url.hash}`,
+    )
+    setGuidanceRequested(true)
+  }, [])
 
   useEffect(() => {
     if (cardInView && !prefersReducedMotion && !beamPlayed) {
       setBeamPlayed(true)
     }
   }, [cardInView, prefersReducedMotion, beamPlayed])
+
+  useEffect(() => {
+    if (!guidanceRequested || !cardInView || guidanceCompletedRef.current) return
+
+    const card = cardRef.current
+    const cta = ctaRef.current
+    if (!card || !cta) return
+
+    const getTarget = () => {
+      const cardRect = card.getBoundingClientRect()
+      const ctaRect = cta.getBoundingClientRect()
+      return {
+        x: ctaRect.left + ctaRect.width / 2 - cardRect.left - 5,
+        y: ctaRect.top + ctaRect.height / 2 - cardRect.top - 4,
+        width: cardRect.width,
+        height: cardRect.height,
+      }
+    }
+
+    const finePointer = window.matchMedia('(pointer: fine) and (min-width: 700px)').matches
+    if (prefersReducedMotion || !finePointer) {
+      const timer = window.setTimeout(() => {
+        guidanceCompletedRef.current = true
+        setGuidanceHighlighted(true)
+        setGuidanceVisible(true)
+      }, 350)
+      return () => window.clearTimeout(timer)
+    }
+
+    const target = getTarget()
+    setCursorPoint({
+      x: Math.max(12, Math.min(target.x - 104, target.width - 42)),
+      y: Math.max(12, Math.min(target.y - 78, target.height - 44)),
+    })
+    setCursorVisible(true)
+    setCursorPhase('appear')
+    document.body.classList.add('cn-guidance-active')
+
+    let hasMoved = false
+    const timers: number[] = []
+    const moveToCta = () => {
+      const next = getTarget()
+      setCursorPoint({ x: next.x, y: next.y })
+    }
+    const handleResize = () => {
+      if (hasMoved) moveToCta()
+    }
+    window.addEventListener('resize', handleResize)
+
+    timers.push(window.setTimeout(() => {
+      hasMoved = true
+      moveToCta()
+      setCursorPhase('move')
+    }, 420))
+    timers.push(window.setTimeout(() => {
+      setCursorPhase('press')
+      setGuidancePressed(true)
+      setGuidanceHighlighted(true)
+    }, 1500))
+    timers.push(window.setTimeout(() => {
+      setGuidancePressed(false)
+      setGuidanceVisible(true)
+      setCursorPhase('fade')
+    }, 1740))
+    timers.push(window.setTimeout(() => {
+      setCursorPhase('hidden')
+      setGuidanceHighlighted(false)
+      guidanceCompletedRef.current = true
+      document.body.classList.remove('cn-guidance-active')
+    }, 2260))
+
+    return () => {
+      timers.forEach(window.clearTimeout)
+      window.removeEventListener('resize', handleResize)
+      document.body.classList.remove('cn-guidance-active')
+    }
+  }, [guidanceRequested, cardInView, prefersReducedMotion])
 
   useEffect(() => {
     if (import.meta.env.DEV && !hasWarnedMissingHrefs) {
@@ -123,13 +221,19 @@ export const ConnectSection = () => {
           <button
             ref={ctaRef}
             type="button"
-            className="cn-cta"
+            className={`cn-cta${guidanceHighlighted ? ' cn-cta-guided' : ''}${guidancePressed ? ' cn-cta-guided-press' : ''}`}
             onClick={() => setDialogOpen(true)}
             onPointerMove={handleMagnetPointerMove}
             onPointerLeave={handleMagnetPointerLeave}
           >
             <span className="cn-cta-label">Hire Me!</span>
+            {guidancePressed && <span className="cn-guidance-ripple" aria-hidden="true" />}
           </button>
+          {guidanceVisible && (
+            <p className="cn-guidance-message" aria-live="polite">
+              Ready to start a project? Let&apos;s work together.
+            </p>
+          )}
         </motion.div>
 
         <motion.ul
@@ -164,6 +268,16 @@ export const ConnectSection = () => {
             )
           })}
         </motion.ul>
+
+        {cursorVisible && (
+          <div
+            className={`cn-guidance-cursor cn-guidance-cursor-${cursorPhase}`}
+            style={{ transform: `translate3d(${cursorPoint.x}px, ${cursorPoint.y}px, 0)` }}
+            aria-hidden="true"
+          >
+            <CursorArrow />
+          </div>
+        )}
       </div>
 
       <footer className="cn-foot">© 2026 Rhen-Rhen Lumbo</footer>

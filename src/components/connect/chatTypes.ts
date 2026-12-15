@@ -3,8 +3,7 @@ import type { InquiryData } from './inquiryTypes'
 export type ChatStage =
   | 'opening'
   | 'name'
-  | 'phone'
-  | 'email'
+  | 'contact'
   | 'services'
   | 'package'
   | 'details'
@@ -12,7 +11,7 @@ export type ChatStage =
   | 'editing_pick'
   | 'complete'
 
-export type EditableField = 'name' | 'phone' | 'email' | 'services' | 'package' | 'details'
+export type EditableField = 'name' | 'contact' | 'services' | 'package' | 'details'
 
 export type ChatMessage =
   | {
