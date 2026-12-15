@@ -4,7 +4,7 @@ import {
   SiSupabase, SiNodedotjs, SiPostgresql,
   SiGithub, SiVercel,
   SiFreecodecamp, SiCisco, SiFramer, SiGreensock, SiLaravel,
-  SiWireshark, SiHoppscotch
+  SiWireshark, SiHoppscotch, SiFlutter, SiDart, SiFigma, SiPinterest,
 } from 'react-icons/si'
 import { SquareTerminal, Wand2, Layers, MessageSquareText } from 'lucide-react'
 import { projects } from './projects'
@@ -192,13 +192,24 @@ export const techStackPageData: TechPageGroup[] = [
     ],
   },
   {
+    id: 'mobile-development',
+    category: 'Mobile Development',
+    blurb: 'Cross-platform mobile application development and Dart-based experiences.',
+    items: [
+      { name: 'Flutter', color: '#02569B', icon: 'simple', simpleIcon: SiFlutter, description: 'Cross-platform UI framework for building mobile applications.', level: 'learning', url: 'https://flutter.dev' },
+      { name: 'Dart', color: '#0175C2', icon: 'simple', simpleIcon: SiDart, description: 'Programming language used to develop Flutter applications.', level: 'learning', url: 'https://dart.dev' },
+    ],
+  },
+  {
     id: 'workflow-ai',
     category: 'Workflow and AI',
-    blurb: 'Deployment, source control, and coding assistance.',
+    blurb: 'Design, research, deployment, source control, and AI-assisted development.',
     items: [
       fromHome('GitHub', { level: 'daily', usedFor: 'Tracking source changes and hosting project repositories.', url: 'https://github.com' }),
       fromHome('Vercel', { level: 'daily', usedFor: 'Deploying portfolio, booking, and e-commerce web projects.', projects: ['krib', 'premier', 'yuhrum'], url: 'https://vercel.com' }),
       fromHome('Codex', { level: 'daily', usedFor: 'Reviewing code, making small refactors, and running focused test checks.', url: 'https://openai.com/codex' }),
+      { name: 'Figma', color: '#F24E1E', icon: 'simple', simpleIcon: SiFigma, description: 'Interface design, wireframing, and interactive prototyping.', level: 'regular', usedFor: 'Designing interfaces, wireframes, and interactive prototypes.', url: 'https://www.figma.com' },
+      { name: 'Pinterest', color: '#E60023', icon: 'simple', simpleIcon: SiPinterest, description: 'Visual research, creative inspiration, and design reference discovery.', level: 'regular', usedFor: 'Finding visual references and inspiration during design research.', url: 'https://www.pinterest.com' },
     ],
   },
   {

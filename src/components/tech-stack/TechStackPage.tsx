@@ -133,9 +133,8 @@ export const TechStackPage = ({ onNavigateHome, onNavigateSection, onNavigatePro
   })).filter((group) => group.matches.length > 0)
 
   const activeEntry =
-    allItems.find(({ item }) => item.name === (hoveredName ?? selectedName)) ??
-    allItems.find(({ item }) => filtered.some((match) => match.item === item)) ??
-    allItems[0]
+    filtered.find(({ item }) => item.name === (hoveredName ?? selectedName)) ??
+    filtered[0]
 
   useEffect(() => {
     const hash = window.location.hash
@@ -212,7 +211,7 @@ export const TechStackPage = ({ onNavigateHome, onNavigateSection, onNavigatePro
         <header className="tkp-intro" aria-labelledby="tkp-title">
           <p className="tkp-eyebrow">FULL STACK INVENTORY</p>
           <h1 id="tkp-title">Tech Stack</h1>
-          <p className="tkp-lede">Tools I use to design, build, ship, and troubleshoot websites and booking systems.</p>
+          <p className="tkp-lede">Tools I use to design, build, ship, and troubleshoot web and mobile experiences.</p>
           <p className="tkp-count">{total} tools across {techStackPageData.length} areas</p>
         </header>
 

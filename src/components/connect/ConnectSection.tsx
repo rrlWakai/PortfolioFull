@@ -20,9 +20,8 @@ export const ConnectSection = () => {
   const [guidanceRequested, setGuidanceRequested] = useState(false)
   const [guidanceVisible, setGuidanceVisible] = useState(false)
   const [guidanceHighlighted, setGuidanceHighlighted] = useState(false)
-  const [guidancePressed, setGuidancePressed] = useState(false)
   const [cursorVisible, setCursorVisible] = useState(false)
-  const [cursorPhase, setCursorPhase] = useState<'hidden' | 'appear' | 'move' | 'press' | 'fade'>('hidden')
+  const [cursorPhase, setCursorPhase] = useState<'hidden' | 'appear' | 'move' | 'fade'>('hidden')
   const [cursorPoint, setCursorPoint] = useState({ x: 0, y: 0 })
 
   useEffect(() => {
@@ -73,8 +72,8 @@ export const ConnectSection = () => {
 
     const target = getTarget()
     setCursorPoint({
-      x: Math.max(12, Math.min(target.x - 104, target.width - 42)),
-      y: Math.max(12, Math.min(target.y - 78, target.height - 44)),
+      x: Math.max(12, Math.min(target.x - 40, target.width - 34)),
+      y: Math.max(12, Math.min(target.y - 26, target.height - 36)),
     })
     setCursorVisible(true)
     setCursorPhase('appear')
@@ -95,23 +94,18 @@ export const ConnectSection = () => {
       hasMoved = true
       moveToCta()
       setCursorPhase('move')
-    }, 420))
+    }, 300))
     timers.push(window.setTimeout(() => {
-      setCursorPhase('press')
-      setGuidancePressed(true)
       setGuidanceHighlighted(true)
-    }, 1500))
-    timers.push(window.setTimeout(() => {
-      setGuidancePressed(false)
       setGuidanceVisible(true)
       setCursorPhase('fade')
-    }, 1740))
+    }, 850))
     timers.push(window.setTimeout(() => {
       setCursorPhase('hidden')
       setGuidanceHighlighted(false)
       guidanceCompletedRef.current = true
       document.body.classList.remove('cn-guidance-active')
-    }, 2260))
+    }, 1350))
 
     return () => {
       timers.forEach(window.clearTimeout)
@@ -221,13 +215,12 @@ export const ConnectSection = () => {
           <button
             ref={ctaRef}
             type="button"
-            className={`cn-cta${guidanceHighlighted ? ' cn-cta-guided' : ''}${guidancePressed ? ' cn-cta-guided-press' : ''}`}
+            className={`cn-cta${guidanceHighlighted ? ' cn-cta-guided' : ''}`}
             onClick={() => setDialogOpen(true)}
             onPointerMove={handleMagnetPointerMove}
             onPointerLeave={handleMagnetPointerLeave}
           >
             <span className="cn-cta-label">Hire Me!</span>
-            {guidancePressed && <span className="cn-guidance-ripple" aria-hidden="true" />}
           </button>
           {guidanceVisible && (
             <p className="cn-guidance-message" aria-live="polite">
