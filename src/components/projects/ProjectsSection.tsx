@@ -1,107 +1,339 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
+import { motion } from "framer-motion";
+import { gsap } from "gsap";
 import { CursorArrow } from "../ui/FakeCursor";
 import { projects, type Project } from "../../data/projects";
+import { useReducedMotion } from "../../lib/motion";
 import * as sfx from "../../lib/sfx";
 
-function LiveProjectPreview({ project }: { project: Project }) {
+type DeviceMode = "laptop" | "tablet" | "phone";
+type DeviceConfig = {
+  virtualWidth: number;
+  maxWidth: number;
+  widthRatio: number;
+  aspectRatio: number;
+  padding: number;
+  frameRadius: string;
+  screenRadius: string;
+  clipPath: string;
+};
+
+const DEVICE_CONFIG: Record<DeviceMode, DeviceConfig> = {
+  laptop: {
+    virtualWidth: 1280,
+    maxWidth: 980,
+    widthRatio: 1,
+    aspectRatio: 16 / 10,
+    padding: 10,
+    frameRadius: "18px 18px 3px 3px",
+    screenRadius: "8px 8px 0px 0px",
+    clipPath: "inset(0px round 8px 8px 0px 0px)",
+  },
+  tablet: {
+    virtualWidth: 834,
+    maxWidth: 460,
+    widthRatio: 1,
+    aspectRatio: 3 / 4,
+    padding: 14,
+    frameRadius: "34px 34px 34px 34px",
+    screenRadius: "20px 20px 20px 20px",
+    clipPath: "inset(0px round 20px 20px 20px 20px)",
+  },
+  phone: {
+    virtualWidth: 390,
+    maxWidth: 290,
+    widthRatio: 0.82,
+    aspectRatio: 9 / 19.5,
+    padding: 9,
+    frameRadius: "46px 46px 46px 46px",
+    screenRadius: "37px 37px 37px 37px",
+    clipPath: "inset(0px round 37px 37px 37px 37px)",
+  },
+};
+
+const DEVICE_EASE = [0.65, 0, 0.25, 1] as const;
+
+function useDeviceMode(containerRef: RefObject<HTMLElement | null>) {
+  const [mode, setMode] = useState<DeviceMode>("laptop");
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [isTouch, setIsTouch] = useState(false);
+
+  useEffect(() => {
+    const tabletQuery = window.matchMedia("(min-width: 640px) and (max-width: 1023px)");
+    const phoneQuery = window.matchMedia("(max-width: 639px)");
+    const touchQuery = window.matchMedia("(hover: none), (pointer: coarse)");
+    const updateMode = () => {
+      setMode(phoneQuery.matches ? "phone" : tabletQuery.matches ? "tablet" : "laptop");
+      setIsTouch(touchQuery.matches);
+    };
+    updateMode();
+    tabletQuery.addEventListener("change", updateMode);
+    phoneQuery.addEventListener("change", updateMode);
+    touchQuery.addEventListener("change", updateMode);
+
+    const container = containerRef.current;
+    if (!container) {
+      return () => {
+        tabletQuery.removeEventListener("change", updateMode);
+        phoneQuery.removeEventListener("change", updateMode);
+        touchQuery.removeEventListener("change", updateMode);
+      };
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      setContainerWidth(entries[0]?.contentRect.width ?? 0);
+    });
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      tabletQuery.removeEventListener("change", updateMode);
+      phoneQuery.removeEventListener("change", updateMode);
+      touchQuery.removeEventListener("change", updateMode);
+    };
+  }, [containerRef]);
+
+  return { mode, isTouch, containerWidth };
+}
+
+function projectDomain(project: Project) {
+  return new URL(project.liveUrl).hostname;
+}
+
+function ProjectTabs({
+  current,
+  mode,
+  onSelect,
+  onKeyDown,
+  buttonRefs,
+}: {
+  current: number;
+  mode: DeviceMode;
+  onSelect: (index: number) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  buttonRefs: RefObject<HTMLButtonElement[]>;
+}) {
+  return (
+    <div
+      className={`pj-tabs${mode === "phone" ? " pj-tabs-outside" : ""}`}
+      role="tablist"
+      aria-label="Projects"
+    >
+      {projects.map((project, index) => (
+        <button
+          key={project.id}
+          type="button"
+          role="tab"
+          ref={(element) => {
+            if (element) buttonRefs.current[index] = element;
+          }}
+          onClick={() => onSelect(index)}
+          onKeyDown={onKeyDown}
+          aria-selected={index === current}
+          aria-controls="pj-project-panel"
+          id={`pj-tab-${project.id}`}
+          tabIndex={index === current ? 0 : -1}
+        >
+          {project.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ScaledPreview({
+  project,
+  mode,
+  isTouch,
+  touchEnabled,
+  onEnableTouch,
+  onDisableTouch,
+  viewRef,
+}: {
+  project: Project;
+  mode: DeviceMode;
+  isTouch: boolean;
+  touchEnabled: boolean;
+  onEnableTouch: () => void;
+  onDisableTouch: () => void;
+  viewRef: RefObject<HTMLDivElement | null>;
+}) {
+  const [viewSize, setViewSize] = useState({ width: 0, height: 0 });
   const [iframeFailed, setIframeFailed] = useState(false);
   const [iframeLoaded, setIframeLoaded] = useState(false);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const config = DEVICE_CONFIG[mode];
 
-  if (!project.embedAllowed || iframeFailed) {
-    return (
-      <div className="pj-live-fallback" role="status">
-        <p>Live website preview unavailable</p>
-        <h4>{project.name}</h4>
-        <a href={project.liveUrl} target="_blank" rel="noopener noreferrer">
-          Open Live Website
-        </a>
-      </div>
-    );
-  }
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setViewSize({
+        width: entry.contentRect.width,
+        height: entry.contentRect.height,
+      });
+    });
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    setIframeFailed(false);
+    setIframeLoaded(false);
+  }, [project.liveUrl]);
+
+  const scale = viewSize.width > 0 ? viewSize.width / config.virtualWidth : 1;
+  const iframeHeight = viewSize.height > 0 ? viewSize.height / scale : 0;
+  const fallback = !project.embedAllowed || iframeFailed;
 
   return (
-    <div className={`pj-live-wrap${iframeLoaded ? " is-loaded" : ""}`}>
-      {!iframeLoaded && (
-        <div className="pj-live-loading" aria-live="polite">
-          Loading {project.name}
+    <div
+      className={`pj-view${mode === "phone" ? " pj-view-phone" : ""}`}
+      id="pj-project-panel"
+      ref={(element) => {
+        viewportRef.current = element;
+        viewRef.current = element;
+      }}
+      role="tabpanel"
+      tabIndex={0}
+      aria-labelledby={`pj-tab-${project.id}`}
+      aria-label={`${project.name} project preview`}
+    >
+      {fallback ? (
+        <div className="pj-live-fallback" role="status">
+          <p>Live website preview unavailable</p>
+          <h4>{project.name}</h4>
+          <a href={project.liveUrl} target="_blank" rel="noopener noreferrer">
+            Open Live Website
+          </a>
         </div>
+      ) : (
+        <>
+          <div className={`pj-live-wrap${iframeLoaded ? " is-loaded" : ""}`}>
+            <iframe
+              src={project.liveUrl}
+              title={`${project.name} live website preview`}
+              loading="lazy"
+              className="pj-live-frame"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              style={{
+                width: config.virtualWidth,
+                height: iframeHeight,
+                transform: `scale(${scale})`,
+              }}
+              onLoad={() => setIframeLoaded(true)}
+              onError={() => setIframeFailed(true)}
+            />
+            {!iframeLoaded && (
+              <div className="pj-live-loading" aria-live="polite">
+                Loading {project.name}
+              </div>
+            )}
+          </div>
+          {isTouch && (
+            <div className="pj-touch-controls">
+              {!touchEnabled ? (
+                <button
+                  type="button"
+                  className="pj-touch-enable"
+                  onClick={onEnableTouch}
+                >
+                  Tap to interact
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="pj-touch-done"
+                  onClick={onDisableTouch}
+                >
+                  Done
+                </button>
+              )}
+            </div>
+          )}
+        </>
       )}
-      <iframe
-        key={project.liveUrl}
-        src={project.liveUrl}
-        title={`${project.name} live website preview`}
-        loading="lazy"
-        className="pj-live-frame"
-        allowFullScreen
-        referrerPolicy="strict-origin-when-cross-origin"
-        onLoad={() => setIframeLoaded(true)}
-        onError={() => setIframeFailed(true)}
-      />
     </div>
   );
 }
 
 export const ProjectsSection = () => {
   const [current, setCurrent] = useState(0);
-  const [opened, setOpened] = useState(false);
-  const [screenOn, setScreenOn] = useState(false);
-  const [booted, setBooted] = useState(false);
-  const [autoDemo, setAutoDemo] = useState(true);
   const [typedUrl, setTypedUrl] = useState("");
   const [progressWidth, setProgressWidth] = useState(0);
   const [progressOpacity, setProgressOpacity] = useState(0);
   const [viewOpacity, setViewOpacity] = useState(0);
   const [viewIn, setViewIn] = useState(false);
+  const [touchEnabled, setTouchEnabled] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   const stageRef = useRef<HTMLDivElement>(null);
-  const laptopRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
-  const urlRef = useRef<HTMLDivElement>(null);
   const progRef = useRef<HTMLDivElement>(null);
   const curRef = useRef<HTMLDivElement>(null);
-  const screenRef = useRef<HTMLDivElement>(null);
   const btnsRef = useRef<HTMLButtonElement[]>([]);
-
-  const typerRef = useRef<ReturnType<typeof setInterval> | undefined>(
-    undefined,
-  );
-  const demoTRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const swapRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const modeRef = useRef<DeviceMode>("laptop");
+  const currentRef = useRef(0);
+  const autoDemoRef = useRef(true);
   const startedRef = useRef(false);
+  const { mode, isTouch, containerWidth } = useDeviceMode(stageRef);
+  const config = DEVICE_CONFIG[mode];
 
-  const reduceMotion =
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  modeRef.current = mode;
+  currentRef.current = current;
+  const clearTimer = (timerRef: { current: ReturnType<typeof setTimeout> | undefined }) => {
+    if (timerRef.current !== undefined) {
+      clearTimeout(timerRef.current);
+      timerRef.current = undefined;
+    }
+  };
+  const typerRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const demoTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const swapTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const progressTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const startTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cursorClickTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const animationFrameRef = useRef<number | undefined>(undefined);
+  const gsapContextRef = useRef<gsap.Context | null>(null);
 
   const stopAutoDemo = useCallback(() => {
-    setAutoDemo(false);
-    if (demoTRef.current) clearTimeout(demoTRef.current);
+    autoDemoRef.current = false;
+    clearTimer(demoTimerRef);
+    clearTimer(cursorClickTimerRef);
     if (curRef.current) curRef.current.style.opacity = "0";
   }, []);
 
   const setTab = useCallback(
     (index: number) => {
-      if (index === current && booted) {
-        // allow forced? We'll handle force separately; here just guard equal
-      }
-
-      const p = projects[index];
-      setCurrent(index);
+      const nextIndex = (index + projects.length) % projects.length;
+      const project = projects[nextIndex];
+      setCurrent(nextIndex);
       sfx.swap();
+      setTouchEnabled(false);
 
-      if (typerRef.current) clearInterval(typerRef.current);
-
-      const txt = p.address;
+      if (typerRef.current !== undefined) clearInterval(typerRef.current);
+      const modeForUrl = modeRef.current;
+      const text = modeForUrl === "phone" ? projectDomain(project) : project.address;
       if (reduceMotion) {
-        setTypedUrl(txt);
+        setTypedUrl(text);
       } else {
         setTypedUrl("");
-        let k = 0;
+        let character = 0;
         typerRef.current = setInterval(() => {
-          setTypedUrl(txt.slice(0, ++k));
+          character += 1;
+          setTypedUrl(text.slice(0, character));
           sfx.tick();
-          if (k >= txt.length && typerRef.current) {
+          if (character >= text.length && typerRef.current !== undefined) {
             clearInterval(typerRef.current);
+            typerRef.current = undefined;
           }
         }, 24);
       }
@@ -110,169 +342,227 @@ export const ProjectsSection = () => {
       setProgressOpacity(1);
       progRef.current?.style.setProperty("transition", "none");
       progRef.current?.style.setProperty("width", "0");
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
+      if (animationFrameRef.current !== undefined) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+      animationFrameRef.current = requestAnimationFrame(() => {
+        animationFrameRef.current = requestAnimationFrame(() => {
           progRef.current?.style.setProperty(
             "transition",
             "width .75s cubic-bezier(.3,.7,.2,1)",
           );
           setProgressWidth(100);
-          setTimeout(() => setProgressOpacity(0), 850);
+          clearTimer(progressTimerRef);
+          progressTimerRef.current = setTimeout(() => setProgressOpacity(0), 850);
         });
       });
 
       setViewIn(false);
       setViewOpacity(reduceMotion ? 1 : 0);
-      if (swapRef.current) clearTimeout(swapRef.current);
-      swapRef.current = setTimeout(
+      clearTimer(swapTimerRef);
+      swapTimerRef.current = setTimeout(
         () => {
           viewRef.current?.scrollTo(0, 0);
           setViewIn(true);
           setViewOpacity(1);
+          swapTimerRef.current = undefined;
         },
         reduceMotion ? 0 : 350,
       );
     },
-    [current, booted, reduceMotion],
+    [reduceMotion],
   );
 
-  // Manual tab selection wrapper that stops auto demo
+  useEffect(() => {
+    if (typerRef.current !== undefined) clearInterval(typerRef.current);
+    const projectForMode = projects[currentRef.current];
+    const text = mode === "phone" ? projectDomain(projectForMode) : projectForMode.address;
+    if (reduceMotion) {
+      setTypedUrl(text);
+      return;
+    }
+    setTypedUrl("");
+    let character = 0;
+    typerRef.current = setInterval(() => {
+      character += 1;
+      setTypedUrl(text.slice(0, character));
+      sfx.tick();
+      if (character >= text.length && typerRef.current !== undefined) {
+        clearInterval(typerRef.current);
+        typerRef.current = undefined;
+      }
+    }, 24);
+    return () => {
+      if (typerRef.current !== undefined) clearInterval(typerRef.current);
+      typerRef.current = undefined;
+    };
+  }, [mode, reduceMotion]);
+
   const selectTab = useCallback(
     (index: number) => {
       stopAutoDemo();
       setTab(index);
     },
-    [stopAutoDemo, setTab],
+    [setTab, stopAutoDemo],
   );
 
-  const moveCursor = useCallback((el: HTMLElement) => {
-    if (!curRef.current || !screenRef.current) return;
-    const s = screenRef.current.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    curRef.current.style.transform = `translate(${r.left - s.left + r.width * 0.55}px,${r.top - s.top + r.height * 0.55}px)`;
+  const moveCursor = useCallback((element: HTMLElement) => {
+    if (!curRef.current || !frameRef.current) return;
+    const screen = frameRef.current.getBoundingClientRect();
+    const rect = element.getBoundingClientRect();
+    curRef.current.style.transform = `translate(${rect.left - screen.left + rect.width * 0.55}px,${rect.top - screen.top + rect.height * 0.55}px)`;
   }, []);
 
   const demo = useCallback(() => {
-    if (!autoDemo) return;
+    if (!autoDemoRef.current) return;
     const order = [0, 1, 2, 0];
-    let k = 0;
+    let stepIndex = 0;
 
-    if (curRef.current && screenRef.current) {
-      const s = screenRef.current.getBoundingClientRect();
+    if (curRef.current && frameRef.current && modeRef.current === "laptop") {
+      const bounds = frameRef.current.getBoundingClientRect();
       curRef.current.style.transition = "none";
-      curRef.current.style.transform = `translate(${s.width * 0.6}px,${s.height * 0.7}px)`;
+      curRef.current.style.transform = `translate(${bounds.width * 0.6}px,${bounds.height * 0.7}px)`;
       void curRef.current.offsetWidth;
       curRef.current.style.transition = "";
       curRef.current.style.opacity = "1";
     }
 
     const step = () => {
-      if (!autoDemo) return;
-      const btn = btnsRef.current[order[k]];
-      if (btn) moveCursor(btn);
-
-      demoTRef.current = setTimeout(() => {
-        if (!autoDemo) return;
-        if (curRef.current) {
+      if (!autoDemoRef.current) return;
+      const button = btnsRef.current[order[stepIndex]];
+      if (button && modeRef.current === "laptop") moveCursor(button);
+      demoTimerRef.current = setTimeout(() => {
+        demoTimerRef.current = undefined;
+        if (!autoDemoRef.current) return;
+        if (curRef.current && modeRef.current === "laptop") {
           curRef.current.classList.add("k");
           sfx.click();
-          setTimeout(() => curRef.current?.classList.remove("k"), 160);
+          clearTimer(cursorClickTimerRef);
+          cursorClickTimerRef.current = setTimeout(() => {
+            curRef.current?.classList.remove("k");
+            cursorClickTimerRef.current = undefined;
+          }, 160);
         }
-        setTab(order[k]);
-        k++;
-        if (k < order.length) {
-          demoTRef.current = setTimeout(step, 3600);
+        setTab(order[stepIndex]);
+        stepIndex += 1;
+        if (stepIndex < order.length) {
+          demoTimerRef.current = setTimeout(step, 3600);
         } else {
-          demoTRef.current = setTimeout(() => {
+          demoTimerRef.current = setTimeout(() => {
             if (curRef.current) curRef.current.style.opacity = "0";
+            demoTimerRef.current = undefined;
           }, 1800);
         }
       }, 1100);
     };
 
     step();
-  }, [autoDemo, moveCursor, setTab]);
+  }, [moveCursor, setTab]);
 
   const start = useCallback(() => {
     if (startedRef.current) return;
     startedRef.current = true;
-    if (laptopRef.current) laptopRef.current.classList.add("pj-open");
-    setOpened(true);
+    const frame = frameRef.current;
+    const stage = stageRef.current;
+    if (frame && stage) {
+      const startMode = modeRef.current;
+      const context = gsap.context(() => {
+        if (reduceMotion) {
+          gsap.set(frame, { autoAlpha: 1, y: 0, rotateX: 0 });
+        } else if (startMode === "laptop") {
+          gsap.set(frame, {
+            autoAlpha: 0,
+            y: 0,
+            rotateX: 86,
+            transformOrigin: "50% 100%",
+          });
+          gsap.to(frame, {
+            autoAlpha: 1,
+            rotateX: 0,
+            duration: 1.8,
+            ease: "power2.out",
+          });
+        } else {
+          gsap.fromTo(
+            frame,
+            { autoAlpha: 0, y: 22 },
+            { autoAlpha: 1, y: 0, duration: 0.72, ease: "power2.out" },
+          );
+        }
+      }, stage);
+      gsapContextRef.current = context;
+    }
 
-    const lag = reduceMotion ? 0 : 1700;
-    setTimeout(() => {
-      if (laptopRef.current) laptopRef.current.classList.add("pj-on");
-      setScreenOn(true);
-      setBooted(true);
-      setTab(0);
-      if (!reduceMotion) {
-        demoTRef.current = setTimeout(demo, 2600);
-      } else {
-        setAutoDemo(false);
-      }
-    }, lag);
-  }, [reduceMotion, demo, setTab]);
+    setTab(0);
+    if (!reduceMotion) {
+      startTimerRef.current = setTimeout(() => {
+        startTimerRef.current = undefined;
+        if (autoDemoRef.current) demo();
+      }, modeRef.current === "laptop" ? 2600 : 900);
+    } else {
+      autoDemoRef.current = false;
+    }
+  }, [demo, reduceMotion, setTab]);
 
-  // Intersection observer for starting laptop
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    if (typeof window === "undefined" || !("IntersectionObserver" in window)) {
-      start();
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries, obs) => {
-        if (entries[0].isIntersecting) {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
           start();
-          obs.disconnect();
+        } else {
+          setTouchEnabled(false);
         }
       },
-      { threshold: 0.35 },
+      { threshold: 0.2 },
     );
-    io.observe(stage);
-    return () => io.disconnect();
+    observer.observe(stage);
+    return () => observer.disconnect();
   }, [start]);
 
-  // Stop auto demo on laptop interactions
   useEffect(() => {
-    const lap = laptopRef.current;
-    if (!lap) return;
-    const events = [
-      "pointerenter",
-      "pointerdown",
-      "focusin",
-      "touchstart",
-      "wheel",
-    ];
-    const handler = () => stopAutoDemo();
-    events.forEach((ev) =>
-      lap.addEventListener(ev, handler, { passive: true }),
-    );
+    const frame = frameRef.current;
+    if (!frame) return;
+    const events = ["pointerenter", "pointerdown", "focusin", "touchstart", "wheel"];
+    const stopDemo = () => stopAutoDemo();
+    events.forEach((event) => frame.addEventListener(event, stopDemo, { passive: true }));
     return () => {
-      events.forEach((ev) => lap.removeEventListener(ev, handler));
-      if (typerRef.current) clearInterval(typerRef.current);
-      if (demoTRef.current) clearTimeout(demoTRef.current);
-      if (swapRef.current) clearTimeout(swapRef.current);
+      events.forEach((event) => frame.removeEventListener(event, stopDemo));
     };
   }, [stopAutoDemo]);
 
-  // Keyboard handling for tabs is inline.
+  useEffect(
+    () => () => {
+      if (typerRef.current !== undefined) clearInterval(typerRef.current);
+      clearTimer(demoTimerRef);
+      clearTimer(swapTimerRef);
+      clearTimer(progressTimerRef);
+      clearTimer(startTimerRef);
+      clearTimer(cursorClickTimerRef);
+      if (animationFrameRef.current !== undefined) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+      gsapContextRef.current?.revert();
+    },
+    [],
+  );
 
   const project = projects[current];
+  const availableWidth = Math.max(0, containerWidth);
+  const width = Math.min(config.maxWidth, availableWidth * config.widthRatio);
+  const height = width / config.aspectRatio;
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!d) return;
-    const n = (current + d + projects.length) % projects.length;
-    stopAutoDemo();
-    selectTab(n);
-    btnsRef.current[n]?.focus();
-    e.preventDefault();
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const direction = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!direction) return;
+    event.preventDefault();
+    const focusedIndex = btnsRef.current.indexOf(event.currentTarget);
+    const baseIndex = focusedIndex >= 0 ? focusedIndex : currentRef.current;
+    const next = (baseIndex + direction + projects.length) % projects.length;
+    selectTab(next);
+    btnsRef.current[next]?.focus();
   };
-
-  const laptopClass = `pj-laptop${opened ? " pj-open" : ""}${screenOn ? " pj-on" : ""}`;
 
   return (
     <section className="wrap pj" id="projects">
@@ -283,44 +573,69 @@ export const ProjectsSection = () => {
           interactive browser.
         </p>
       </header>
-      <div className="pj-stage" id="pjStage" ref={stageRef}>
-        <div className={laptopClass} id="pjLaptop" ref={laptopRef}>
-          <div className="pj-lid">
-            <div className="pj-notch">
-              <i />
-            </div>
-            <div className="pj-screen" id="pjScreen" ref={screenRef}>
-              <div className="pj-mb" />
-              <div
-                className="pj-tabs"
-                id="pjTabs"
-                role="tablist"
-                aria-label="Projects"
-              >
-                {projects.map((p, i) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="tab"
-                    ref={(el) => {
-                      if (el) btnsRef.current[i] = el;
-                    }}
-                    onClick={() => selectTab(i)}
-                    onKeyDown={onKeyDown}
-                    aria-selected={i === current}
-                    tabIndex={i === current ? 0 : -1}
-                  >
-                    {p.name}
-                  </button>
-                ))}
+      <div className={`pj-stage pj-stage-${mode}`} ref={stageRef}>
+        <div className={`pj-device-column pj-device-column-${mode}`}>
+          <motion.div
+            className={`pj-device-frame pj-device-frame-${mode}`}
+            key="device-frame"
+            ref={frameRef}
+            animate={{
+              width: `${width}px`,
+              height: `${height}px`,
+              padding: `${config.padding}px`,
+              borderRadius: config.frameRadius,
+            }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { duration: 0.9, ease: DEVICE_EASE }
+            }
+          >
+            {mode === "phone" && (
+              <ProjectTabs
+                key="phone-tabs"
+                current={current}
+                mode={mode}
+                onSelect={selectTab}
+                onKeyDown={onKeyDown}
+                buttonRefs={btnsRef}
+              />
+            )}
+            <motion.div
+              className={`pj-screen pj-screen-${mode}`}
+              key="device-screen"
+              animate={{
+                borderRadius: config.screenRadius,
+                clipPath: config.clipPath,
+              }}
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : { duration: 0.9, ease: DEVICE_EASE }
+              }
+            >
+              <div className="pj-notch" key="device-notch" aria-hidden="true">
+                <i />
               </div>
-              <div className="pj-bar">
-                <div className="pj-url" id="pjUrl" ref={urlRef}>
+              {mode !== "phone" && (
+                <ProjectTabs
+                  key="screen-tabs"
+                  current={current}
+                  mode={mode}
+                  onSelect={selectTab}
+                  onKeyDown={onKeyDown}
+                  buttonRefs={btnsRef}
+                />
+              )}
+              <div
+                className={`pj-bar${mode === "phone" ? " pj-bar-phone" : ""}`}
+                key="device-bar"
+              >
+                <div className="pj-url" aria-label="Project website address">
                   {typedUrl}
                 </div>
                 <div
                   className="pj-prog"
-                  id="pjProg"
                   ref={progRef}
                   style={{
                     width: `${progressWidth}%`,
@@ -329,27 +644,39 @@ export const ProjectsSection = () => {
                 />
               </div>
               <div
-                className={`pj-view${viewIn ? " in" : ""}`}
-                id="pjView"
-                ref={viewRef}
-                role="tabpanel"
-                tabIndex={0}
-                aria-label="Project preview"
+                className={`pj-view-transition${viewIn ? " in" : ""}`}
                 style={{ opacity: viewOpacity }}
+                key="device-view"
               >
-                <LiveProjectPreview key={project.id} project={project} />
+                <ScaledPreview
+                  project={project}
+                  mode={mode}
+                  isTouch={isTouch}
+                  touchEnabled={touchEnabled}
+                  onEnableTouch={() => {
+                    stopAutoDemo();
+                    setTouchEnabled(true);
+                  }}
+                  onDisableTouch={() => setTouchEnabled(false)}
+                  viewRef={viewRef}
+                />
               </div>
-              <div
-                className="pj-cur"
-                id="pjCur"
-                ref={curRef}
-                aria-hidden="true"
-              >
-                <CursorArrow />
-              </div>
-            </div>
-          </div>
-          <div className="pj-deck" />
+              {mode === "laptop" && (
+                <div className="pj-cur" ref={curRef} aria-hidden="true" key="device-cursor">
+                  <CursorArrow />
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+          <motion.div
+            className="pj-deck"
+            animate={{
+              opacity: mode === "laptop" ? 1 : 0,
+              height: mode === "laptop" ? 16 : 0,
+            }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.45 }}
+            aria-hidden="true"
+          />
         </div>
         <div className="pj-info" aria-live="polite">
           <div>
@@ -358,19 +685,13 @@ export const ProjectsSection = () => {
           </div>
           <div>
             <ul>
-              {project.stack.map((s) => (
-                <li key={s}>{s}</li>
+              {project.stack.map((item) => (
+                <li key={item}>{item}</li>
               ))}
             </ul>
-            {project.liveUrl && (
-              <a
-                href={project.liveUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open live site
-              </a>
-            )}
+            <a href={project.liveUrl} target="_blank" rel="noopener noreferrer">
+              Open live site
+            </a>
           </div>
         </div>
       </div>
