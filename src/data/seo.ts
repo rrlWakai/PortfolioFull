@@ -1,6 +1,6 @@
 import { projects } from './projects'
 
-export const SITE_URL = 'https://rrl-wine.vercel.app'
+export const SITE_URL = 'https://rrl-rhen.vercel.app'
 export const PERSON_DESCRIPTION =
   "I'm a freelance full-stack web developer in the Philippines. I build websites and booking systems for independent resorts, villas, and hotels."
 
