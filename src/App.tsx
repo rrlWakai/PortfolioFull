@@ -11,7 +11,6 @@ import { AboutSection } from "./components/about/AboutSection";
 import { TechStackSection } from "./components/tech-stack/TechStackSection";
 import { RecognitionSection } from "./components/recognition/RecognitionSection";
 import { ProjectsSection } from "./components/projects/ProjectsSection";
-import { GallerySection } from "./components/gallery/GallerySection";
 import { ConnectSection } from "./components/connect/ConnectSection";
 import { CertificationsPage } from "./components/certifications/CertificationsPage";
 import { TechStackPage } from "./components/tech-stack/TechStackPage";
@@ -138,7 +137,6 @@ export default function App({ initialPath }: AppProps) {
             <ServicesSection />
             <ProcessSection />
             <ProjectsSection />
-            <GallerySection />
             <ConnectSection />
           </main>
           <FakeCursor cursorRef={cursorRef} className="intro-cursor hr-cursor" />

@@ -31,7 +31,6 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "services", label: "Services" },
   { id: "process", label: "Process" },
   { id: "projects", label: "Projects" },
-  { id: "gallery", label: "Gallery" },
   { id: "connect", label: "Connect" },
 ];
 
