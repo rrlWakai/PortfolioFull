@@ -770,13 +770,8 @@ header p{margin:0;color:var(--mute);max-width:40ch;font-size:15px}
   border:1px solid var(--line-hot);border-radius:999px;color:var(--ink);font-size:max(9px,1.1cqw);text-decoration:none;
 }
 .pj-live-fallback a:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-.pj-touch-controls{position:absolute;z-index:6;inset:0;pointer-events:none}
-.pj-touch-enable{display:grid;width:100%;height:100%;place-items:center;padding:18px;border:0;background:color-mix(in srgb,var(--card) 74%,transparent);color:var(--ink);font:600 14px Syne,system-ui,sans-serif;touch-action:pan-y;pointer-events:auto}
-.pj-touch-enable::before{content:"Tap to interact";padding:12px 18px;border:1px solid var(--line-hot);border-radius:999px;background:var(--card);box-shadow:0 8px 28px rgba(0,0,0,.12)}
-.pj-touch-done{position:absolute;top:10px;right:10px;min-height:44px;padding:8px 16px;border:1px solid var(--line-hot);border-radius:999px;background:var(--card);color:var(--ink);font:600 13px Syne,system-ui,sans-serif;pointer-events:auto}
-.pj-touch-enable{font-size:0}
-.pj-touch-enable::before{font-size:14px}
-.pj-touch-enable:focus-visible,.pj-touch-done:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.pj-touch-shield{position:absolute;z-index:6;inset:0;width:100%;height:100%;padding:0;border:0;background:transparent;color:transparent;cursor:pointer;touch-action:pan-y}
+.pj-touch-shield:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
 @media (max-width:639px){
   .pj-device-column-phone{padding-top:62px}
   .pj-device-frame-phone .pj-tabs-outside{position:absolute;top:-50px;left:50%;display:flex;width:min(100cqw,460px);gap:8px;padding:0 2px;transform:translateX(-50%);background:transparent}
@@ -1542,33 +1537,6 @@ header p{margin:0;color:var(--mute);max-width:40ch;font-size:15px}
   .cert-profile-links a,.cert-footer a,.cert-share-profile,.cert-action,.cert-card{transition:none}
   .cert-card:hover,.cert-action:active,.cert-share-profile:active{transform:none}
   .cert-modal-backdrop,.cert-modal{transition:none}
-}
-
-.sfx-gate{
-  position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;
-  background:var(--bg);color:var(--ink);opacity:1;transition:opacity .55s ease;
-}
-.sfx-gate.is-leaving{opacity:0;pointer-events:none}
-.sfx-gate-content{width:min(100%,520px);text-align:center}
-.sfx-gate-kicker{
-  margin:0 0 18px;color:var(--mute);font-size:11px;font-weight:600;
-  letter-spacing:.14em;text-transform:uppercase;
-}
-.sfx-gate-copy{margin:0 0 30px;font-size:clamp(20px,3vw,28px);line-height:1.3}
-.sfx-gate-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:12px}
-.sfx-gate-button{
-  display:inline-flex;min-height:44px;align-items:center;justify-content:center;padding:0 22px;
-  border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);
-  font:500 13px/1 "Syne",system-ui,sans-serif;cursor:pointer;
-  transition:border-color .2s ease,transform .15s ease;
-}
-.sfx-gate-button:hover{border-color:var(--line-hot)}
-.sfx-gate-button:active{transform:scale(.96)}
-.sfx-gate-button-primary{border-color:var(--ink);background:var(--ink);color:var(--bg)}
-.sfx-gate-button-primary:hover{border-color:var(--ink)}
-.sfx-gate-button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-@media (max-width:480px){
-  .sfx-gate-actions{align-items:stretch;flex-direction:column;margin:0 auto;width:min(100%,280px)}
 }
 
 .seo-layout{min-height:100vh;background:var(--bg);color:var(--ink)}

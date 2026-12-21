@@ -49,12 +49,6 @@ let master: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
 let unlockListener: (() => void) | null = null;
 let unlockPending = false;
-let audioGateResolve: (() => void) | null = null;
-let audioGateReleased = false;
-
-export const audioGate = new Promise<void>((resolve) => {
-  audioGateResolve = resolve;
-});
 
 if (typeof window !== "undefined") {
   try {
@@ -83,13 +77,6 @@ function removeUnlockListeners() {
   window.removeEventListener("keydown", unlockListener);
   window.removeEventListener("touchend", unlockListener);
   unlockListener = null;
-}
-
-export function releaseAudioGate() {
-  if (audioGateReleased) return;
-  audioGateReleased = true;
-  audioGateResolve?.();
-  audioGateResolve = null;
 }
 
 function ensureAudio(): AudioContext | null {
@@ -134,12 +121,6 @@ function ensureAudio(): AudioContext | null {
 
 export function isAudioRunning() {
   return context?.state === "running";
-}
-
-export function audioNeedsGesture() {
-  if (!enabled) return false;
-  const audio = ensureAudio();
-  return Boolean(audio && audio.state !== "running");
 }
 
 export function unlockAudio() {

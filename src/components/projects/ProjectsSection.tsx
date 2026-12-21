@@ -4,6 +4,8 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
 import { motion } from "framer-motion";
@@ -153,7 +155,6 @@ function ScaledPreview({
   isTouch,
   touchEnabled,
   onEnableTouch,
-  onDisableTouch,
   viewRef,
 }: {
   project: Project;
@@ -161,13 +162,14 @@ function ScaledPreview({
   isTouch: boolean;
   touchEnabled: boolean;
   onEnableTouch: () => void;
-  onDisableTouch: () => void;
   viewRef: RefObject<HTMLDivElement | null>;
 }) {
   const [viewSize, setViewSize] = useState({ width: 0, height: 0 });
   const [iframeFailed, setIframeFailed] = useState(false);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const pointerStartRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const pointerMovedRef = useRef(false);
   const config = DEVICE_CONFIG[mode];
 
   useEffect(() => {
@@ -191,6 +193,36 @@ function ScaledPreview({
   const scale = viewSize.width > 0 ? viewSize.width / config.virtualWidth : 1;
   const iframeHeight = viewSize.height > 0 ? viewSize.height / scale : 0;
   const fallback = !project.embedAllowed || iframeFailed;
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    pointerStartRef.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+    };
+    pointerMovedRef.current = false;
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const start = pointerStartRef.current;
+    if (!start || start.id !== event.pointerId) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) {
+      pointerMovedRef.current = true;
+    }
+  };
+
+  const handlePointerCancel = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (pointerStartRef.current?.id !== event.pointerId) return;
+    pointerStartRef.current = null;
+    pointerMovedRef.current = true;
+  };
+
+  const handleShieldClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const wasSwipe = event.detail > 0 && pointerMovedRef.current;
+    pointerStartRef.current = null;
+    pointerMovedRef.current = false;
+    if (!wasSwipe) onEnableTouch();
+  };
 
   return (
     <div
@@ -223,6 +255,7 @@ function ScaledPreview({
               className="pj-live-frame"
               allowFullScreen
               referrerPolicy="strict-origin-when-cross-origin"
+              tabIndex={isTouch && !touchEnabled ? -1 : 0}
               style={{
                 width: config.virtualWidth,
                 height: iframeHeight,
@@ -237,26 +270,16 @@ function ScaledPreview({
               </div>
             )}
           </div>
-          {isTouch && (
-            <div className="pj-touch-controls">
-              {!touchEnabled ? (
-                <button
-                  type="button"
-                  className="pj-touch-enable"
-                  onClick={onEnableTouch}
-                >
-                  Tap to interact
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="pj-touch-done"
-                  onClick={onDisableTouch}
-                >
-                  Done
-                </button>
-              )}
-            </div>
+          {isTouch && !touchEnabled && (
+            <button
+              type="button"
+              className="pj-touch-shield"
+              aria-label="Interact with website preview"
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerCancel={handlePointerCancel}
+              onClick={handleShieldClick}
+            />
           )}
         </>
       )}
@@ -553,6 +576,24 @@ export const ProjectsSection = () => {
   const width = Math.min(config.maxWidth, availableWidth * config.widthRatio);
   const height = width / config.aspectRatio;
 
+  useEffect(() => {
+    if (!isTouch) setTouchEnabled(false);
+  }, [isTouch]);
+
+  useEffect(() => {
+    if (!isTouch || !touchEnabled) return;
+    const onOutsidePointerDown = (event: PointerEvent) => {
+      const frame = frameRef.current;
+      if (frame && event.target instanceof Node && !frame.contains(event.target)) {
+        setTouchEnabled(false);
+      }
+    };
+    document.addEventListener("pointerdown", onOutsidePointerDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onOutsidePointerDown, true);
+    };
+  }, [isTouch, touchEnabled]);
+
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const direction = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!direction) return;
@@ -657,7 +698,6 @@ export const ProjectsSection = () => {
                     stopAutoDemo();
                     setTouchEnabled(true);
                   }}
-                  onDisableTouch={() => setTouchEnabled(false)}
                   viewRef={viewRef}
                 />
               </div>
